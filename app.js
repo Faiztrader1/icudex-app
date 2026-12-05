@@ -1,540 +1,274 @@
-:root {
-  --navy:#10243b;
-  --navy2:#183954;
-  --blue:#176b87;
-  --teal:#159b91;
-  --bg:#f3f6fa;
-  --surface:#ffffff;
-  --text:#203047;
-  --muted:#718096;
-  --border:#e3eaf1;
-  --red:#c83f4b;
-  --green:#16845b;
-  --shadow:0 14px 40px rgba(16,36,59,.10);
-}
-
-* { box-sizing:border-box; }
-
-body {
-  margin:0;
-  font-family:Inter,Arial,sans-serif;
-  background:var(--bg);
-  color:var(--text);
-}
-
-button,input,select,textarea { font:inherit; }
-button { cursor:pointer; border:0; border-radius:9px; padding:11px 15px; background:var(--blue); color:white; font-weight:700; transition:.18s; }
-button:hover { filter:brightness(1.06); }
-button:disabled { opacity:.55; cursor:wait; }
-.hidden { display:none!important; }
-
-label {
-  display:block;
-  font-size:13px;
-  font-weight:700;
-  margin:10px 0 6px;
-  color:#34465c;
-}
-
-input,select,textarea {
-  width:100%;
-  padding:12px;
-  border:1px solid var(--border);
-  border-radius:9px;
-  margin:0 0 11px;
-  background:white;
-  color:var(--text);
-  outline:none;
-}
-
-input:focus,select:focus,textarea:focus {
-  border-color:var(--teal);
-  box-shadow:0 0 0 3px #159b911c;
-}
-
-small,.muted { color:var(--muted); }
-p { line-height:1.55; }
-
-.primary { width:100%; padding:13px; }
-.secondary { background:#64748b; }
-.success { background:var(--green); }
-.danger { background:var(--red); }
-
-.login-screen {
-  min-height:100vh;
-  display:grid;
-  place-items:center;
-  padding:22px;
-  background:radial-gradient(circle at 15% 15%,#28738a 0,#176b87 25%,transparent 52%),linear-gradient(135deg,#10243b,#0c3146);
-}
-
-.login-card {
-  width:min(100%,480px);
-  background:white;
-  border-radius:23px;
-  padding:30px;
-  box-shadow:0 24px 70px #0004;
-}
-
-.logo {
-  width:58px;
-  height:58px;
-  border-radius:17px;
-  background:linear-gradient(145deg,var(--navy),var(--teal));
-  color:white;
-  display:grid;
-  place-items:center;
-  font-size:20px;
-  font-weight:900;
-}
-
-.login-card h1 {
-  margin:15px 0 4px;
-  color:var(--navy);
-  font-size:31px;
-}
-
-.tagline {
-  letter-spacing:3px;
-  font-size:10px;
-  font-weight:800;
-  color:#60738a;
-  margin:0 0 22px;
-}
-
-.hint {
-  padding:13px;
-  border-radius:11px;
-  background:#edf4f8;
-  color:#40546b;
-  line-height:1.55;
-  font-size:13px;
-  margin:12px 0 17px;
-}
-
-.auth-title {
-  font-size:18px;
-  font-weight:800;
-  color:var(--navy);
-  margin:4px 0;
-}
-
-.inline-note {
-  font-size:12px;
-  color:var(--muted);
-  margin:-3px 0 10px;
-}
-
-/* TOMBOL MATA PASSWORD */
-
-.password-wrap {
-  position:relative;
-  width:100%;
-}
-
-.password-wrap input {
-  padding-right:53px;
-}
-
-.eye-button {
-  position:absolute;
-  right:7px;
-  top:5px;
-  width:38px;
-  height:38px;
-  padding:8px;
-  display:grid;
-  place-items:center;
-  background:#edf2f6;
-  color:#42566d;
-  border:1px solid #e0e8ef;
-  border-radius:8px;
-}
-
-.eye-button:hover {
-  background:#dcebee;
-  color:var(--teal);
-}
-
-.eye-button svg {
-  width:20px;
-  height:20px;
-  fill:none;
-  stroke:currentColor;
-  stroke-width:1.8;
-  stroke-linecap:round;
-  stroke-linejoin:round;
-}
-
-.eye-button.is-visible {
-  background:#e0f5f0;
-  color:#087b79;
-  border-color:#bce5d8;
-}
-
-.linkrow {
-  display:flex;
-  justify-content:space-between;
-  gap:12px;
-  flex-wrap:wrap;
-  margin-top:14px;
-}
-
-.linkbtn {
-  background:none;
-  color:var(--blue);
-  padding:4px 0;
-  text-decoration:underline;
-  font-size:13px;
-}
-
-.topbar {
-  background:var(--navy);
-  color:white;
-  padding:15px 24px;
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  gap:14px;
-  box-shadow:0 4px 18px #10243b20;
-}
-
-.brand {
-  font-weight:900;
-  font-size:22px;
-  letter-spacing:1px;
-}
-
-.brand small {
-  display:block;
-  color:#a9c4d2;
-  font-size:10px;
-  letter-spacing:2px;
-  margin-top:4px;
-}
-
-.user-area {
-  display:flex;
-  align-items:center;
-  gap:12px;
-}
-
-.user-info {
-  text-align:right;
-  font-size:13px;
-}
-
-.user-info small {
-  display:block;
-  margin-top:3px;
-  color:#b8cad5;
-}
-
-.avatar {
-  width:38px;
-  height:38px;
-  border-radius:50%;
-  background:#1d5266;
-  display:grid;
-  place-items:center;
-  color:white;
-  font-weight:800;
-}
-
-.layout {
-  display:flex;
-  min-height:calc(100vh - 68px);
-}
-
-.sidebar {
-  width:238px;
-  flex-shrink:0;
-  background:white;
-  border-right:1px solid var(--border);
-  padding:18px 13px;
-}
-
-.nav-label {
-  font-size:10px;
-  font-weight:800;
-  color:#9aa8b7;
-  letter-spacing:1.5px;
-  padding:10px 11px 8px;
-}
-
-.nav-button {
-  width:100%;
-  text-align:left;
-  background:transparent;
-  color:#526176;
-  font-weight:600;
-  margin-bottom:5px;
-  padding:12px 13px;
-}
-
-.nav-button:hover { background:#f3f7fa; }
-.nav-button.active { background:#e8f5f5; color:#087b79; font-weight:800; }
-
-.main {
-  flex:1;
-  min-width:0;
-  padding:26px;
-  max-width:1600px;
-  margin:0 auto;
-}
-
-.page-head {
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  gap:15px;
-  margin-bottom:15px;
-}
-
-.page-title {
-  font-size:26px;
-  color:var(--navy);
-  margin:0 0 6px;
-}
-
-.page-subtitle {
-  color:var(--muted);
-  margin:0 0 20px;
-}
-
-.card,.stat {
-  background:white;
-  border:1px solid var(--border);
-  border-radius:15px;
-  padding:19px;
-  margin-bottom:16px;
-  box-shadow:0 3px 12px #10243b06;
-}
-
-.card h3 {
-  margin:0 0 13px;
-  color:var(--navy);
-  font-size:16px;
-}
-
-.stats {
-  display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:14px;
-  margin-bottom:18px;
-}
-
-.stat strong {
-  display:block;
-  font-size:25px;
-  margin:9px 0 4px;
-  color:var(--navy);
-  overflow-wrap:anywhere;
-}
-
-.notice {
-  background:#fff5dc;
-  color:#805b17;
-  padding:14px;
-  border-radius:11px;
-  line-height:1.55;
-  font-size:13px;
-  margin-bottom:16px;
-  border:1px solid #f3e5bd;
-}
-
-.grid2,.formgrid {
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:12px;
-}
-
-.full { grid-column:1/-1; }
-
-.medgrid {
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:14px;
-}
-
-.medcard {
-  background:white;
-  border:1px solid var(--border);
-  border-radius:14px;
-  padding:17px;
-  min-width:0;
-}
-
-.medcard h3 {
-  margin:9px 0 5px;
-  font-size:17px;
-  color:var(--navy);
-}
-
-.medcard p {
-  font-size:13px;
-  line-height:1.5;
-  color:var(--muted);
-  overflow-wrap:anywhere;
-  margin:7px 0;
-}
-
-.badge {
-  display:inline-flex;
-  align-items:center;
-  padding:5px 9px;
-  border-radius:20px;
-  background:#e8eef5;
-  color:#46566a;
-  font-size:11px;
-  font-weight:700;
-}
-
-.green { background:#e0f5eb; color:#16734c; }
-.orange { background:#fff1d9; color:#a66b12; }
-.red { background:#ffe6e6; color:#b72f2f; }
-
-.actions {
-  display:flex;
-  gap:7px;
-  flex-wrap:wrap;
-  margin-top:12px;
-}
-
-.smallbtn {
-  padding:8px 10px;
-  font-size:12px;
-}
-
-.toolbar {
-  display:flex;
-  gap:10px;
-  align-items:center;
-  flex-wrap:wrap;
-  margin-bottom:14px;
-}
-
-.toolbar input {
-  margin:0;
-  max-width:360px;
-}
-
-.tablewrap {
-  overflow:auto;
-  border:1px solid var(--border);
-  border-radius:10px;
-}
-
-table {
-  width:100%;
-  border-collapse:collapse;
-  min-width:650px;
-  font-size:13px;
-  background:white;
-}
-
-th,td {
-  text-align:left;
-  padding:12px;
-  border-bottom:1px solid var(--border);
-  vertical-align:middle;
-}
-
-th {
-  background:#f6f9fc;
-  color:#526176;
-  font-size:11px;
-  text-transform:uppercase;
-}
-
-tr:last-child td { border-bottom:0; }
-
-.result {
-  padding:16px;
-  background:#e9f6f2;
-  border-radius:11px;
-  margin-top:15px;
-  line-height:1.65;
-  border:1px solid #cce9dc;
-}
-
-.result strong {
-  font-size:27px;
-  color:#087b79;
-}
-
-.footer {
-  text-align:center;
-  padding:24px 10px;
-  color:var(--muted);
-  font-size:11px;
-  line-height:1.6;
-}
-
-.toast {
-  position:fixed;
-  left:50%;
-  bottom:20px;
-  transform:translateX(-50%);
-  background:#10243b;
-  color:white;
-  padding:13px 18px;
-  border-radius:11px;
-  z-index:200;
-  max-width:92%;
-  display:none;
-  box-shadow:0 5px 25px #0004;
-  font-size:13px;
-}
-
-@media(max-width:850px) {
-  .layout { display:block; }
-
-  .sidebar {
-    width:100%;
-    display:flex;
-    overflow-x:auto;
-    gap:5px;
-    padding:8px;
-    border-right:0;
-    border-bottom:1px solid var(--border);
-    position:sticky;
-    top:0;
-    z-index:20;
+"use strict";
+const API_ENDPOINT="/api/bridge";
+const SESSION_KEY="icudex_token";
+let token=localStorage.getItem(SESSION_KEY)||"";
+let currentUser=null,medicines=[],activityRows=[],registerOtpSent=false,registerOtpEmail="",resetOtpSent=false,resetOtpEmail="",toastTimer=null;
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const formObject=form=>Object.fromEntries(new FormData(form).entries());
+const validPassword=v=>v.length>=10&&/[A-Z]/.test(v)&&/[a-z]/.test(v)&&/[0-9]/.test(v);
+const isAdmin=()=>!!currentUser&&currentUser.role==="admin";
+function toast(message){const el=$("toast");el.textContent=message||"Selesai";el.style.display="block";clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.display="none",4500);}
+function setBusy(id,busy,normal,busyText){const el=$(id);if(!el)return;if(!el.dataset.normalText)el.dataset.normalText=normal||el.textContent;el.disabled=!!busy;el.textContent=busy?(busyText||"Memproses..."):(normal||el.dataset.normalText);}
+async function callGs(action,args){
+  if(!Array.isArray(args))throw new Error("Parameter permintaan tidak valid.");
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),30000);
+  try{
+    const response=await fetch(API_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},credentials:"same-origin",body:JSON.stringify({action,args}),signal:controller.signal});
+    const text=await response.text();let result;
+    try{result=JSON.parse(text);}catch(_){throw new Error("Respons server bukan JSON yang valid. Periksa deployment Vercel.");}
+    if(!response.ok||!result||result.success!==true)throw new Error(result&&result.error?result.error:"Permintaan server gagal.");
+    return result.data;
+  }catch(error){
+    if(error && error.name==="AbortError") throw new Error("Koneksi timeout. Silakan coba kembali.");
+    if(error instanceof TypeError) throw new Error("Tidak dapat terhubung ke API Extrava Care. Periksa deployment Vercel dan endpoint /api/bridge.");
+    throw error;
   }
+  finally{clearTimeout(timeout);}
+}
+function showAuth(which){["login","register","invite","forgot"].forEach(n=>$(n+"Panel").classList.toggle("hidden",n!==which));}
+function showLogin(){$("appScreen").classList.add("hidden");$("loginScreen").classList.remove("hidden");showAuth("login");}
+function roleLabel(role){return({admin:"Administrator",nurse:"Perawat",doctor:"Dokter"})[role]||role||"-";}
+function initials(name){return String(name||"U").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase();}
+function clearSession(){localStorage.removeItem(SESSION_KEY);token="";currentUser=null;medicines=[];showLogin();}
+function medicineComplete(m){return !!(String(m.generic||"").trim()&&String(m.description||"").trim()&&String(m.concentration||"").trim()&&String(m.reference||"").trim());}
 
-  .nav-label { display:none; }
+document.addEventListener("click",e=>{
+  const toggle=e.target.closest(".toggle-password");
+  if(toggle){const input=$(toggle.dataset.target);if(input){input.type=input.type==="password"?"text":"password";toggle.textContent=input.type==="password"?"Lihat":"Sembunyi";}return;}
+  const auth=e.target.closest("[data-auth]");if(auth){showAuth(auth.dataset.auth);return;}
+  const nav=e.target.closest("[data-page]");if(nav){showPage(nav.dataset.page);return;}
+  const go=e.target.closest("[data-goto]");if(go){showPage(go.dataset.goto);return;}
+  const action=e.target.closest("[data-action]");
+  if(action){const {action:act,id,email}=action.dataset;if(act==="edit-med")openMedicineModal(id);if(act==="verify-med")openVerifyModal(id,"Terverifikasi");if(act==="reject-med")openVerifyModal(id,"Ditolak");if(act==="activate-user")changeUserStatus(email,"Aktif");if(act==="disable-user")changeUserStatus(email,"Nonaktif");if(act==="reset-user")openResetUserModal(email);}
+});
 
-  .nav-button {
-    width:auto;
-    white-space:nowrap;
-    flex:0 0 auto;
-    margin:0;
-    font-size:12px;
-    padding:10px;
-  }
+$("loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();setBusy("loginButton",true,"Masuk ke Extrava Care","Memeriksa akun...");
+  try{
+    const r=await callGs("loginUser",[$("loginEmail").value.trim().toLowerCase(),$("loginPassword").value]);
+    if(!r||!r.token||!r.user)throw new Error("Respons login tidak valid.");
+    token=r.token;currentUser=r.user;localStorage.setItem(SESSION_KEY,token);openApp();
+    if(r.mustChangePassword){toast("Password sementara harus diganti.");showPage("password");}
+  }catch(err){toast(err.message);}finally{setBusy("loginButton",false,"Masuk ke Extrava Care");}
+});
 
-  .main { padding:17px; }
-  .medgrid { grid-template-columns:1fr; }
+$("registerOtpButton").addEventListener("click",async()=>{
+  const f=$("registerForm"),name=f.elements.name.value.trim(),email=f.elements.email.value.trim().toLowerCase(),role=f.elements.role.value,password=f.elements.password.value;
+  if(name.length<2||!email){toast("Lengkapi nama dan Gmail.");return;}
+  if(!validPassword(password)){toast("Password minimal 10 karakter dan harus berisi huruf besar, kecil, serta angka.");return;}
+  setBusy("registerOtpButton",true,"Kirim kode verifikasi","Mengirim OTP...");
+  try{const r=await callGs("requestRegistrationOtp",[email,name,role]);$("registerOtpArea").classList.remove("hidden");registerOtpSent=true;registerOtpEmail=email;toast(r.message||"OTP dikirim.");}
+  catch(err){toast(err.message);}finally{setBusy("registerOtpButton",false,"Kirim ulang kode verifikasi");}
+});
+$("registerForm").addEventListener("submit",async e=>{
+  e.preventDefault();const f=e.currentTarget,email=f.elements.email.value.trim().toLowerCase(),otp=f.elements.otp.value.trim(),password=f.elements.password.value;
+  if(!registerOtpSent||email!==registerOtpEmail){toast("Kirim OTP untuk Gmail yang sedang digunakan.");return;}
+  if(!/^\d{6}$/.test(otp)){toast("Masukkan OTP enam digit.");return;}
+  if(!validPassword(password)){toast("Password belum memenuhi ketentuan.");return;}
+  setBusy("registerSubmitButton",true,"Verifikasi dan buat akun","Memverifikasi...");
+  try{const r=await callGs("verifyRegistrationOtp",[email,otp,password]);toast(r.message||"Pendaftaran berhasil.");f.reset();registerOtpSent=false;registerOtpEmail="";$("registerOtpArea").classList.add("hidden");$("loginEmail").value=email;showAuth("login");}
+  catch(err){toast(err.message);}finally{setBusy("registerSubmitButton",false,"Verifikasi dan buat akun");}
+});
+$("inviteForm").addEventListener("submit",async e=>{
+  e.preventDefault();const f=e.currentTarget,email=f.elements.email.value.trim().toLowerCase(),otp=f.elements.otp.value.trim();
+  if(!/^\d{6}$/.test(otp)){toast("OTP harus terdiri dari enam digit.");return;}
+  const b=f.querySelector('button[type="submit"]');b.disabled=true;b.textContent="Memverifikasi...";
+  try{const r=await callGs("verifyRegistrationOtp",[email,otp,""]);toast(r.message||"Email berhasil diverifikasi.");f.reset();$("loginEmail").value=email;showAuth("login");}
+  catch(err){toast(err.message);}finally{b.disabled=false;b.textContent="Verifikasi akun";}
+});
+$("forgotOtpButton").addEventListener("click",async()=>{
+  const f=$("forgotForm"),email=f.elements.email.value.trim().toLowerCase();if(!email){toast("Masukkan Gmail terlebih dahulu.");return;}
+  setBusy("forgotOtpButton",true,"Kirim kode pemulihan","Mengirim OTP...");
+  try{const r=await callGs("requestPasswordResetOtp",[email]);$("forgotOtpArea").classList.remove("hidden");resetOtpSent=true;resetOtpEmail=email;toast(r.message||"Jika akun aktif ditemukan, instruksi reset dikirim.");}
+  catch(err){toast(err.message);}finally{setBusy("forgotOtpButton",false,"Kirim ulang kode pemulihan");}
+});
+$("forgotForm").addEventListener("submit",async e=>{
+  e.preventDefault();const f=e.currentTarget,email=f.elements.email.value.trim().toLowerCase(),otp=f.elements.otp.value.trim(),password=f.elements.password.value;
+  if(!resetOtpSent||email!==resetOtpEmail){toast("Minta OTP untuk Gmail yang sedang digunakan.");return;}
+  if(password!==f.elements.confirm.value){toast("Konfirmasi password tidak sama.");return;}
+  if(!/^\d{6}$/.test(otp)||!validPassword(password)){toast("OTP atau password baru belum memenuhi ketentuan.");return;}
+  const b=f.querySelector('button[type="submit"]');b.disabled=true;b.textContent="Menyimpan...";
+  try{const r=await callGs("confirmPasswordReset",[email,otp,password]);toast(r.message||"Password berhasil diperbarui.");f.reset();resetOtpSent=false;resetOtpEmail="";$("forgotOtpArea").classList.add("hidden");$("loginEmail").value=email;showAuth("login");}
+  catch(err){toast(err.message);}finally{b.disabled=false;b.textContent="Simpan password baru";}
+});
+
+function openApp(){
+  $("loginScreen").classList.add("hidden");$("appScreen").classList.remove("hidden");
+  $("userName").textContent=currentUser.name||currentUser.email;
+  $("userRole").textContent=roleLabel(currentUser.role);
+  $("userAvatar").textContent=initials(currentUser.name||currentUser.email);
+  $("dashboardUser").textContent=currentUser.name||currentUser.email;
+  $("dashboardRole").textContent=roleLabel(currentUser.role);
+  document.querySelectorAll(".admin-only").forEach(el=>el.classList.toggle("hidden",!isAdmin()));
+  loadData();
+}
+async function restoreSession(){
+  if(!token){showLogin();return;}
+  try{const d=await callGs("getAppData",[token]);if(!d||!d.user)throw new Error("Sesi tidak valid.");currentUser=d.user;medicines=d.medicines||[];openApp();}
+  catch(_){clearSession();}
+}
+async function loadData(){
+  try{
+    const d=await callGs("getAppData",[token]);
+    if(!d||!d.user){clearSession();return;}
+    currentUser=d.user;medicines=d.medicines||[];
+    const verifiedCount = medicines.filter(m => m.status === "Terverifikasi").length;
+    const pendingCount = medicines.filter(m => m.status === "Perlu Verifikasi").length;
+    $("totalDatabase").textContent = d.totalDatabase ?? d.total ?? medicines.length;
+    $("totalVerified").textContent = d.totalVerified ?? verifiedCount;
+    $("totalPending").textContent = d.totalPending ?? pendingCount;
+    $("totalMedicines").textContent = d.totalAccessible ?? d.total ?? medicines.length;
+    $("dashboardUser").textContent=currentUser.name||currentUser.email;
+    $("dashboardRole").textContent=roleLabel(currentUser.role);
+    renderMedicines();
+  }catch(err){if(/sesi|akun tidak aktif|login kembali|tidak ditemukan/i.test(err.message))clearSession();else toast(err.message);}
+}
+function showPage(page){
+  if(["accounts","activity"].includes(page)&&!isAdmin()){toast("Akses khusus administrator.");return;}
+  document.querySelectorAll("main>.page-section").forEach(s=>s.classList.add("hidden"));
+  const target=$("page-"+page);if(!target)return;target.classList.remove("hidden");
+  document.querySelectorAll(".nav-button[data-page]").forEach(n=>n.classList.toggle("active",n.dataset.page===page));
+  if(page==="accounts")loadUsers();if(page==="activity")loadActivity();if(page==="medicines")loadData();
+}
+function renderMedicines(){
+  const q=$("medicineSearch").value.toLowerCase().trim();
+  const list=medicines.filter(m=>[m.name,m.category,m.generic,m.id].join(" ").toLowerCase().includes(q));
+  $("medicineCount").textContent=list.length+" data";
+  const box=$("medicineList");
+  if(!list.length){box.innerHTML='<div class="empty">Obat tidak ditemukan atau belum tersedia untuk role Anda.</div>';return;}
+  box.innerHTML=list.map(m=>{
+    const statusClass=m.status==="Terverifikasi"?"green":m.status==="Ditolak"?"red":"orange";
+    const complete=medicineComplete(m);
+    const actions=isAdmin()?`<div class="actions"><button class="smallbtn secondary" data-action="edit-med" data-id="${esc(m.id)}">Edit</button>${m.status!=="Terverifikasi"?`<button class="smallbtn success" data-action="verify-med" data-id="${esc(m.id)}" ${complete?"":"disabled"}>Verifikasi</button>`:""}<button class="smallbtn danger" data-action="reject-med" data-id="${esc(m.id)}">Tolak</button></div>`:"";
+    return `<article class="medcard"><span class="badge">${esc(m.category||"Tanpa kategori")}</span><h3>${esc(m.name)}</h3><small>ID: ${esc(m.id)}</small><p>${esc(m.description||"Informasi obat belum dilengkapi.")}</p><p><b>Generik:</b> ${esc(m.generic||"Belum diisi")}</p><p><b>Konsentrasi:</b> ${esc(m.concentration||"Belum diisi")}</p><p><b>Referensi:</b> ${esc(m.reference||"Belum tersedia")}</p><div class="actions"><span class="badge ${statusClass}">${esc(m.status||"Belum ditentukan")}</span><span class="badge ${complete?"green":"orange"}">${complete?"Informasi lengkap":"Informasi belum lengkap"}</span></div>${!complete?'<p class="status-help">Status administratif tetap mengikuti database. Informasi yang kosong perlu dilengkapi dan diperiksa.</p>':""}${actions}</article>`;
+  }).join("");
+}
+$("medicineSearch").addEventListener("input",renderMedicines);
+$("medicineForm").addEventListener("submit",async e=>{
+  e.preventDefault();if(!isAdmin())return;
+  const f=e.currentTarget,data=formObject(f),b=f.querySelector('button[type="submit"]');
+  if(!data.name.trim()||!data.category.trim()||!data.generic.trim()||!data.concentration.trim()||!data.description.trim()||!data.reference.trim()){toast("Lengkapi seluruh kolom obat.");return;}
+  b.disabled=true;b.textContent="Menyimpan...";
+  try{const r=await callGs("addMedicine",[token,data]);toast(r.message||"Obat ditambahkan.");f.reset();await loadData();}
+  catch(err){toast(err.message);}finally{b.disabled=false;b.textContent="Simpan obat";}
+});
+function showModal(){$("modalBackdrop").classList.remove("hidden");}
+function closeModal(){$("modalBackdrop").classList.add("hidden");$("modalBody").innerHTML="";}
+$("closeModalButton").addEventListener("click",closeModal);
+$("modalBackdrop").addEventListener("click",e=>{if(e.target.id==="modalBackdrop")closeModal();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal();});
+function openMedicineModal(id){
+  if(!isAdmin())return;
+  const m=medicines.find(x=>x.id===id);if(!m){toast("Data obat tidak ditemukan.");return;}
+  $("modalTitle").textContent="Edit informasi obat";
+  $("modalBody").innerHTML=`<form id="medicineModalForm" class="formgrid"><div><label>Nama obat</label><input name="name" required value="${esc(m.name||"")}"></div><div><label>Kategori</label><input name="category" required value="${esc(m.category||"")}"></div><div><label>Nama generik</label><input name="generic" value="${esc(m.generic||"")}"></div><div><label>Konsentrasi</label><input name="concentration" value="${esc(m.concentration||"")}"></div><div class="full"><label>Deskripsi / informasi klinis</label><textarea name="description" rows="3">${esc(m.description||"")}</textarea></div><div class="full"><label>Referensi sumber</label><input name="reference" value="${esc(m.reference||"")}"></div><div class="full notice notice-blue">Melengkapi kolom kosong mempertahankan status lama. Mengubah nilai yang sudah terisi memerlukan verifikasi ulang.</div><div class="full actions"><button type="submit">Simpan perubahan</button><button type="button" class="secondary" id="cancelModalButton">Batal</button></div></form>`;
+  showModal();$("cancelModalButton").addEventListener("click",closeModal);
+  $("medicineModalForm").addEventListener("submit",async e=>{
+    e.preventDefault();const f=e.currentTarget,data=formObject(f),b=f.querySelector('button[type="submit"]');b.disabled=true;b.textContent="Menyimpan...";
+    try{const r=await callGs("updateMedicine",[token,m.id,data]);toast(r.message||"Data obat disimpan.");closeModal();await loadData();}
+    catch(err){toast(err.message);b.disabled=false;b.textContent="Simpan perubahan";}
+  });
+}
+function openVerifyModal(id,status){
+  if(!isAdmin())return;
+  const m=medicines.find(x=>x.id===id);if(!m){toast("Data obat tidak ditemukan.");return;}
+  if(status==="Terverifikasi"&&!medicineComplete(m)){toast("Lengkapi seluruh data wajib terlebih dahulu.");return;}
+  const title=status==="Terverifikasi"?"Catatan pemeriksaan verifikasi":"Alasan penolakan obat";
+  $("modalTitle").textContent=title;
+  $("modalBody").innerHTML=`<form id="verifyMedicineForm"><p>Obat: <b>${esc(m.name)}</b> (ID: ${esc(m.id)})</p><label>${title} (minimal 5 karakter)</label><textarea name="note" rows="4" minlength="5" required></textarea><div class="actions"><button type="submit" class="${status==="Terverifikasi"?"success":"danger"}">Konfirmasi</button><button type="button" class="secondary" id="cancelModalButton">Batal</button></div></form>`;
+  showModal();$("cancelModalButton").addEventListener("click",closeModal);
+  $("verifyMedicineForm").addEventListener("submit",async e=>{
+    e.preventDefault();const f=e.currentTarget,b=f.querySelector('button[type="submit"]');b.disabled=true;b.textContent="Menyimpan...";
+    try{const r=await callGs("verifyMedicine",[token,id,status,f.elements.note.value.trim()]);toast(r.message||"Status diperbarui.");closeModal();await loadData();}
+    catch(err){toast(err.message);b.disabled=false;b.textContent="Konfirmasi";}
+  });
 }
 
-@media(max-width:560px) {
-  .topbar { padding:12px 15px; }
-  .brand { font-size:19px; }
-  .user-info { font-size:11px; }
-  .avatar { width:34px; height:34px; }
-  .main { padding:13px; }
-  .page-title { font-size:22px; }
-  .stats { grid-template-columns:1fr 1fr; gap:9px; }
-  .stat { padding:13px; }
-  .stat strong { font-size:21px; }
-  .grid2,.formgrid { grid-template-columns:1fr; }
-  .full { grid-column:auto; }
-  .login-card { padding:23px; }
-  .page-head { display:block; }
+/* ACCOUNT ADMINISTRATION */
+$("accountForm").addEventListener("submit",async e=>{
+  e.preventDefault();if(!isAdmin())return;
+  const f=e.currentTarget,data=formObject(f),b=$("createAccountButton");
+  if(!validPassword(data.password)){toast("Password sementara belum memenuhi ketentuan.");return;}
+  b.disabled=true;b.textContent="Membuat akun...";
+  try{const r=await callGs("createUser",[token,data]);toast(r.message||"Akun dibuat.");f.reset();loadUsers();}
+  catch(err){toast(err.message);}finally{b.disabled=false;b.textContent="Buat akun dan kirim OTP";}
+});
+async function loadUsers(){
+  if(!isAdmin())return;const box=$("accountList");box.textContent="Memuat data...";
+  try{
+    const users=await callGs("getUsers",[token]);
+    if(!users||!users.length){box.innerHTML='<div class="empty">Belum ada pengguna.</div>';return;}
+    box.innerHTML=`<table><thead><tr><th>Nama / Email</th><th>Role</th><th>Verifikasi</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${users.map(u=>{
+      const verified=u.emailVerified,stateClass=u.status==="Aktif"?"green":(["Ditolak","Nonaktif"].includes(u.status)?"red":"orange");
+      const canActivate=verified&&u.status!=="Aktif";
+      return `<tr><td><b>${esc(u.name)}</b><br><small>${esc(u.email)}</small></td><td>${esc(roleLabel(u.role))}</td><td><span class="badge ${verified?"green":"orange"}">${verified?"Terverifikasi":"Belum verifikasi"}</span></td><td><span class="badge ${stateClass}">${esc(u.status)}</span></td><td><div class="actions">${canActivate?`<button class="smallbtn success" data-action="activate-user" data-email="${esc(u.email)}">Aktifkan</button>`:""}${u.status==="Aktif"&&u.email!==currentUser.email?`<button class="smallbtn danger" data-action="disable-user" data-email="${esc(u.email)}">Nonaktifkan</button>`:""}${u.email!==currentUser.email?`<button class="smallbtn secondary" data-action="reset-user" data-email="${esc(u.email)}">Reset password</button>`:""}</div></td></tr>`;
+    }).join("")}</tbody></table>`;
+  }catch(err){box.textContent=err.message;}
+}
+async function changeUserStatus(email,status){
+  if(!isAdmin())return;if(!confirm("Ubah status akun "+email+" menjadi "+status+"?"))return;
+  try{const r=await callGs("setUserStatus",[token,email,status]);toast(r.message||"Status akun diperbarui.");loadUsers();}
+  catch(err){toast(err.message);}
+}
+function openResetUserModal(email){
+  if(!isAdmin())return;
+  $("modalTitle").textContent="Reset password pengguna";
+  $("modalBody").innerHTML=`<form id="resetUserForm"><p>Reset password untuk <b>${esc(email)}</b>.</p><label>Password sementara baru</label><input name="password" type="password" minlength="10" required autocomplete="new-password"><p class="inline-note">Minimal 10 karakter, huruf besar, huruf kecil, dan angka. Pengguna wajib menggantinya setelah login.</p><div class="actions"><button type="submit">Reset password</button><button type="button" class="secondary" id="cancelModalButton">Batal</button></div></form>`;
+  showModal();$("cancelModalButton").addEventListener("click",closeModal);
+  $("resetUserForm").addEventListener("submit",async e=>{
+    e.preventDefault();const f=e.currentTarget,password=f.elements.password.value,b=f.querySelector('button[type="submit"]');
+    if(!validPassword(password)){toast("Password belum memenuhi ketentuan.");return;}
+    b.disabled=true;b.textContent="Memproses...";
+    try{const r=await callGs("resetUserPassword",[token,email,password]);toast(r.message||"Password direset.");closeModal();loadUsers();}
+    catch(err){toast(err.message);b.disabled=false;b.textContent="Reset password";}
+  });
 }
 
-@media(max-width:370px) {
-  .stats { grid-template-columns:1fr; }
-  .linkrow { display:grid; }
+/* ACTIVITY */
+async function loadActivity(){
+  if(!isAdmin())return;const box=$("activityList");box.textContent="Memuat aktivitas...";
+  try{activityRows=await callGs("getActivity",[token,{limit:500}])||[];renderActivity();}
+  catch(err){box.textContent=err.message;}
 }
+function formatDate(v){if(!v)return"-";const d=new Date(v);return isNaN(d.getTime())?String(v):d.toLocaleString("id-ID");}
+function renderActivity(){
+  const q=$("activitySearch").value.toLowerCase().trim();
+  const rows=activityRows.filter(x=>[x.email,x.activity,x.detail].join(" ").toLowerCase().includes(q));
+  const box=$("activityList");
+  if(!rows.length){box.innerHTML='<div class="empty">Tidak ada aktivitas yang cocok.</div>';return;}
+  box.innerHTML=`<table><thead><tr><th>Waktu</th><th>Pengguna</th><th>Aktivitas</th><th>Detail</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(formatDate(x.time))}</td><td>${esc(x.email)}</td><td>${esc(x.activity)}</td><td>${esc(x.detail)}</td></tr>`).join("")}</tbody></table>`;
+}
+$("activitySearch").addEventListener("input",renderActivity);
+$("reloadUsers").addEventListener("click",loadUsers);
+$("reloadActivity").addEventListener("click",loadActivity);
+
+/* CALCULATOR */
+$("calcButton").addEventListener("click",async()=>{
+  const volume=Number($("calcVolume").value),hours=Number($("calcTime").value);
+  if(!Number.isFinite(volume)||!Number.isFinite(hours)||volume<=0||hours<=0||volume>1000000||hours>10000){toast("Masukkan volume dan durasi yang valid.");return;}
+  const b=$("calcButton");b.disabled=true;b.textContent="Menghitung...";
+  try{
+    const r=await callGs("calculateFlowRate",[token,volume,hours]);
+    if(!r||!Number.isFinite(Number(r.mlPerHour)))throw new Error("Hasil kalkulator tidak valid.");
+    const box=$("calcResult");box.classList.remove("hidden");
+    box.innerHTML=`<b>Hasil perhitungan</b><br><strong>${Number(r.mlPerHour).toFixed(2)} mL/jam</strong><br>${esc(r.volumeMl)} mL ÷ ${esc(r.durationHours)} jam<p class="inline-note">${esc(r.warning)}</p>`;
+  }catch(err){toast(err.message);}finally{b.disabled=false;b.textContent="Hitung laju volume";}
+});
+
+/* CHANGE PASSWORD */
+$("passwordForm").addEventListener("submit",async e=>{
+  e.preventDefault();const f=e.currentTarget,d=formObject(f),b=f.querySelector('button[type="submit"]');
+  if(d.newPassword!==d.confirmPassword){toast("Konfirmasi password tidak sama.");return;}
+  if(!validPassword(d.newPassword)){toast("Password baru belum memenuhi ketentuan.");return;}
+  b.disabled=true;b.textContent="Menyimpan...";
+  try{const r=await callGs("changePassword",[token,d.oldPassword,d.newPassword]);f.reset();toast(r.message||"Password berhasil diganti.");}
+  catch(err){toast(err.message);}finally{b.disabled=false;b.textContent="Ganti password";}
+});
+
+$("logoutButton").addEventListener("click",async()=>{
+  if(!confirm("Keluar dari Extrava Care?"))return;
+  try{await callGs("logoutUser",[token]);}catch(_){}
+  clearSession();$("loginForm").reset();
+});
+restoreSession();
