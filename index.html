@@ -1,1400 +1,309 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#10243b">
-<meta name="description" content="Extrava Care - Smart Critical Care System">
-<title>ICUDEX | Extrava Care</title>
-
-<style>
-:root{
- --navy:#10243b;
- --navy2:#183954;
- --blue:#176b87;
- --teal:#159b91;
- --bg:#f3f6fa;
- --surface:#ffffff;
- --text:#203047;
- --muted:#718096;
- --border:#e3eaf1;
- --red:#c83f4b;
- --green:#16845b;
- --orange:#a66b12;
-}
-
-*{box-sizing:border-box}
-
-body{
- margin:0;
- font-family:Arial,sans-serif;
- background:var(--bg);
- color:var(--text);
-}
-
-button,input,select,textarea{font:inherit}
-
-button{
- cursor:pointer;
- border:0;
- border-radius:9px;
- padding:11px 15px;
- background:var(--blue);
- color:white;
- font-weight:700;
- transition:.2s;
-}
-
-button:hover{filter:brightness(1.08)}
-button:disabled{opacity:.55;cursor:not-allowed}
-
-.hidden{display:none!important}
-
-label{
- display:block;
- font-size:13px;
- font-weight:700;
- margin:9px 0 5px;
-}
-
-input,select,textarea{
- width:100%;
- padding:12px;
- border:1px solid var(--border);
- border-radius:9px;
- margin:0 0 12px;
- background:white;
- color:var(--text);
-}
-
-input:focus,select:focus,textarea:focus{
- outline:2px solid #159b9133;
- border-color:var(--teal);
-}
-
-small,.muted{color:var(--muted)}
-
-.primary{width:100%;padding:13px}
-
-.linkrow{
- display:flex;
- justify-content:space-between;
- gap:12px;
- flex-wrap:wrap;
- margin-top:15px;
-}
-
-.linkbtn{
- background:none;
- color:var(--blue);
- padding:4px 0;
- text-decoration:underline;
- font-size:13px;
-}
-
-/* LOGIN */
-
-.login-screen{
- min-height:100vh;
- display:grid;
- place-items:center;
- padding:18px;
- background:linear-gradient(135deg,#10243b,#176b87);
-}
-
-.login-card{
- width:min(100%,460px);
- background:white;
- border-radius:22px;
- padding:30px;
- box-shadow:0 20px 60px #0003;
-}
-
-.logo{
- width:58px;
- height:58px;
- border-radius:16px;
- background:var(--navy);
- color:white;
- display:grid;
- place-items:center;
- font-size:22px;
- font-weight:800;
- letter-spacing:-1px;
-}
-
-.login-card h1{
- margin:16px 0 4px;
- color:var(--navy);
- font-size:30px;
-}
-
-.tagline{
- letter-spacing:3px;
- font-size:10px;
- font-weight:800;
- color:#60738a;
- margin:0 0 22px;
-}
-
-.hint{
- padding:13px;
- border-radius:10px;
- background:#edf4f8;
- color:#40546b;
- line-height:1.6;
- font-size:13px;
- margin:12px 0 18px;
-}
-
-.auth-title{
- font-weight:800;
- color:var(--navy);
- font-size:19px;
- margin:10px 0;
-}
-
-/* TOPBAR */
-
-.topbar{
- background:var(--navy);
- color:white;
- padding:16px 22px;
- display:flex;
- justify-content:space-between;
- align-items:center;
- gap:12px;
-}
-
-.brand{
- font-weight:800;
- font-size:22px;
- letter-spacing:1px;
-}
-
-.brand small{
- display:block;
- color:#a9c4d2;
- font-size:10px;
- letter-spacing:2px;
- margin-top:4px;
-}
-
-.user-info{
- text-align:right;
- font-size:13px;
-}
-
-/* LAYOUT */
-
-.layout{
- display:flex;
- min-height:calc(100vh - 70px);
-}
-
-.sidebar{
- width:225px;
- flex-shrink:0;
- background:white;
- border-right:1px solid var(--border);
- padding:17px 12px;
-}
-
-.nav-button{
- width:100%;
- text-align:left;
- background:transparent;
- color:#526176;
- font-weight:500;
- margin-bottom:6px;
-}
-
-.nav-button:hover{
- background:#f1f6f9;
-}
-
-.nav-button.active{
- background:#e8f5f5;
- color:#087b79;
- font-weight:700;
-}
-
-.main{
- flex:1;
- min-width:0;
- padding:24px;
-}
-
-.page-title{
- font-size:25px;
- color:var(--navy);
- margin:0 0 6px;
-}
-
-.page-subtitle{
- color:var(--muted);
- margin:0 0 20px;
-}
-
-/* CARDS */
-
-.card,.stat{
- background:white;
- border:1px solid var(--border);
- border-radius:13px;
- padding:18px;
- margin-bottom:16px;
-}
-
-.card h3{
- margin:0 0 14px;
- color:var(--navy);
-}
-
-.stats{
- display:grid;
- grid-template-columns:repeat(3,minmax(0,1fr));
- gap:13px;
- margin-bottom:18px;
-}
-
-.stat strong{
- display:block;
- font-size:25px;
- margin:8px 0;
- color:var(--navy);
- overflow-wrap:anywhere;
-}
-
-.notice{
- background:#fff5dc;
- color:#805b17;
- padding:13px;
- border-radius:9px;
- line-height:1.6;
- font-size:13px;
- margin-bottom:15px;
-}
-
-.grid2,.formgrid,.medgrid{
- display:grid;
- grid-template-columns:repeat(2,minmax(0,1fr));
- gap:12px;
-}
-
-.full{grid-column:1/-1}
-
-/* MEDICINES */
-
-.medcard{
- background:white;
- border:1px solid var(--border);
- border-radius:12px;
- padding:15px;
- min-width:0;
-}
-
-.medcard h3{
- margin:9px 0;
- font-size:17px;
- color:var(--navy);
-}
-
-.medcard p{
- font-size:13px;
- line-height:1.6;
- color:var(--muted);
- overflow-wrap:anywhere;
-}
-
-.badge{
- display:inline-block;
- padding:5px 9px;
- border-radius:20px;
- background:#e8eef5;
- color:#46566a;
- font-size:11px;
- font-weight:700;
-}
-
-.green{background:#e0f5eb;color:#16734c}
-.orange{background:#fff1d9;color:#a66b12}
-.red{background:#ffe6e6;color:#b72f2f}
-
-.actions{
- display:flex;
- gap:7px;
- flex-wrap:wrap;
- margin-top:12px;
-}
-
-.smallbtn{
- padding:8px 10px;
- font-size:12px;
-}
-
-.secondary{background:#64748b}
-.danger{background:var(--red)}
-.success{background:var(--green)}
-
-/* TABLE */
-
-.tablewrap{
- overflow:auto;
- width:100%;
-}
-
-table{
- width:100%;
- border-collapse:collapse;
- min-width:560px;
- font-size:13px;
-}
-
-th,td{
- text-align:left;
- padding:11px;
- border-bottom:1px solid var(--border);
- vertical-align:top;
-}
-
-th{
- background:#f6f9fc;
- color:#526176;
-}
-
-/* RESULT */
-
-.result{
- padding:15px;
- background:#e9f6f2;
- border-radius:10px;
- margin-top:15px;
- line-height:1.7;
-}
-
-/* TOAST */
-
-.toast{
- position:fixed;
- left:50%;
- bottom:18px;
- transform:translateX(-50%);
- background:#10243b;
- color:white;
- padding:12px 17px;
- border-radius:10px;
- z-index:999;
- max-width:92%;
- display:none;
- box-shadow:0 5px 20px #0003;
- font-size:13px;
-}
-
-/* FOOTER */
-
-.footer{
- text-align:center;
- padding:20px;
- color:var(--muted);
- font-size:11px;
- line-height:1.7;
-}
-
-/* RESPONSIVE */
-
-@media(max-width:760px){
-
- .layout{display:block}
-
- .sidebar{
-  width:100%;
-  display:flex;
-  overflow-x:auto;
-  gap:5px;
-  padding:8px;
-  border-right:0;
-  border-bottom:1px solid var(--border);
- }
-
- .nav-button{
-  width:auto;
-  flex-shrink:0;
-  white-space:nowrap;
-  margin:0;
-  font-size:12px;
-  padding:10px;
- }
-
- .main{padding:14px}
-
- .stats{
-  grid-template-columns:1fr 1fr;
- }
-
- .medgrid,.grid2,.formgrid{
-  grid-template-columns:1fr;
- }
-
- .full{grid-column:auto}
-
- .topbar{padding:13px}
-
- .brand{font-size:19px}
-
- .login-card{padding:23px}
-
- .user-info{font-size:11px}
-}
-
-@media(max-width:390px){
-
- .stats{grid-template-columns:1fr}
-
- .linkrow{display:grid}
-
- .login-card{padding:20px}
-}
-
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10243b">
+  <meta name="description" content="ICUDEX Smart Critical Care System">
+  <title>ICUDEX | Smart Critical Care System</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
 </head>
-
 <body>
 
-<!-- ================= LOGIN ================= -->
-
+<!-- LOGIN -->
 <section id="loginScreen" class="login-screen">
-
- <div class="login-card">
-
-  <div class="logo">ICU</div>
-
-  <h1>ICUDEX</h1>
-
-  <p class="tagline">
-   SMART CRITICAL CARE SYSTEM
-  </p>
-
-  <!-- LOGIN -->
-
-  <div id="loginPanel">
-
-   <div class="hint">
-    Selamat datang di ICUDEX.
-    Masuk menggunakan akun yang telah terdaftar
-    untuk mengakses sistem informasi perawatan kritis.
-   </div>
-
-   <form id="loginForm">
-
-    <label>Alamat Gmail</label>
-
-    <input
-     id="loginEmail"
-     type="email"
-     autocomplete="username"
-     placeholder="nama@gmail.com"
-     required
-    >
-
-    <label>Password</label>
-
-    <input
-     id="loginPassword"
-     type="password"
-     autocomplete="current-password"
-     placeholder="Masukkan password"
-     required
-    >
-
-    <button
-     class="primary"
-     id="loginButton"
-     type="submit"
-    >
-     Masuk ke ICUDEX
-    </button>
-
-   </form>
-
-   <div class="linkrow">
-
-    <button
-     class="linkbtn"
-     type="button"
-     onclick="showAuth('register')"
-    >
-     Daftar akun baru
-    </button>
-
-    <button
-     class="linkbtn"
-     type="button"
-     onclick="showAuth('forgot')"
-    >
-     Lupa password?
-    </button>
-
-   </div>
-
-  </div>
-
-  <!-- REGISTRASI -->
-
-  <div id="registerPanel" class="hidden">
-
-   <div class="auth-title">
-    Registrasi Akun Baru
-   </div>
-
-   <div class="hint">
-    Gunakan Gmail aktif.
-    Kode verifikasi akan dikirim ke email Anda.
-    Akun registrasi mandiri menggunakan role Perawat.
-   </div>
-
-   <form id="registerForm">
-
-    <label>Nama lengkap</label>
-
-    <input
-     name="name"
-     type="text"
-     maxlength="100"
-     placeholder="Nama lengkap"
-     required
-    >
-
-    <label>Alamat Gmail</label>
-
-    <input
-     name="email"
-     type="email"
-     placeholder="nama@gmail.com"
-     required
-    >
-
-    <label>Password</label>
-
-    <input
-     name="password"
-     type="password"
-     minlength="10"
-     placeholder="Minimal 10 karakter"
-     required
-    >
-
-    <small>
-     Gunakan kombinasi huruf besar, huruf kecil, dan angka.
-    </small>
-
-    <button
-     class="primary"
-     id="registerOtpButton"
-     type="button"
-     onclick="sendRegisterOtp()"
-    >
-     Kirim kode verifikasi
-    </button>
-
-    <div id="registerOtpArea" class="hidden">
-
-     <label>Kode OTP dari Gmail</label>
-
-     <input
-      name="otp"
-      type="text"
-      inputmode="numeric"
-      pattern="[0-9]{6}"
-      maxlength="6"
-      placeholder="Masukkan 6 digit OTP"
-      required
-     >
-
-     <button
-      class="primary"
-      id="registerSubmitButton"
-      type="submit"
-     >
-      Verifikasi dan buat akun
-     </button>
-
-    </div>
-
-   </form>
-
-   <div class="linkrow">
-
-    <button
-     class="linkbtn"
-     type="button"
-     onclick="showAuth('login')"
-    >
-     Kembali ke login
-    </button>
-
-   </div>
-
-  </div>
-
-  <!-- LUPA PASSWORD -->
-
-  <div id="forgotPanel" class="hidden">
-
-   <div class="auth-title">
-    Pemulihan Password
-   </div>
-
-   <div class="hint">
-    Masukkan Gmail yang terdaftar.
-    Kode OTP akan digunakan untuk membuat password baru.
-   </div>
-
-   <form id="forgotForm">
-
-    <label>Gmail terdaftar</label>
-
-    <input
-     name="email"
-     type="email"
-     placeholder="nama@gmail.com"
-     required
-    >
-
-    <button
-     class="primary"
-     id="forgotOtpButton"
-     type="button"
-     onclick="sendResetOtp()"
-    >
-     Kirim kode pemulihan
-    </button>
-
-    <div id="forgotOtpArea" class="hidden">
-
-     <label>Kode OTP</label>
-
-     <input
-      name="otp"
-      type="text"
-      inputmode="numeric"
-      maxlength="6"
-      placeholder="6 digit OTP"
-      required
-     >
-
-     <label>Password baru</label>
-
-     <input
-      name="password"
-      type="password"
-      minlength="10"
-      placeholder="Password baru"
-      required
-     >
-
-     <label>Ulangi password baru</label>
-
-     <input
-      name="confirm"
-      type="password"
-      minlength="10"
-      placeholder="Ulangi password"
-      required
-     >
-
-     <button
-      class="primary"
-      type="submit"
-     >
-      Simpan password baru
-     </button>
-
-    </div>
-
-   </form>
-
-   <div class="linkrow">
-
-    <button
-     class="linkbtn"
-     type="button"
-     onclick="showAuth('login')"
-    >
-     Kembali ke login
-    </button>
-
-   </div>
-
-  </div>
-
- </div>
-
-</section>
-
-
-<!-- ================= APLIKASI UTAMA ================= -->
-
-<section id="appScreen" class="hidden">
-
- <!-- HEADER -->
-
- <header class="topbar">
-
-  <div class="brand">
-   ICUDEX
-   <small>SMART CRITICAL CARE SYSTEM</small>
-  </div>
-
-  <div class="user-info">
-
-   <div id="userName">
-    Pengguna
-   </div>
-
-   <small id="userRole">
-    -
-   </small>
-
-  </div>
-
- </header>
-
-
- <div class="layout">
-
-  <!-- SIDEBAR -->
-
-  <aside class="sidebar">
-
-   <button
-    type="button"
-    class="nav-button active"
-    onclick="showPage('dashboard',this)"
-   >
-    ▦ Dashboard
-   </button>
-
-   <button
-    type="button"
-    class="nav-button"
-    onclick="showPage('medicines',this)"
-   >
-    ⚕ Obat ICU
-   </button>
-
-   <button
-    type="button"
-    class="nav-button"
-    onclick="showPage('calculator',this)"
-   >
-    ∑ Kalkulator
-   </button>
-
-   <button
-    type="button"
-    class="nav-button admin-only hidden"
-    onclick="showPage('accounts',this)"
-   >
-    ♙ Pengelolaan Akun
-   </button>
-
-   <button
-    type="button"
-    class="nav-button admin-only hidden"
-    onclick="showPage('activity',this)"
-   >
-    ▤ Aktivitas
-   </button>
-
-   <button
-    type="button"
-    class="nav-button"
-    onclick="showPage('password',this)"
-   >
-    ⚙ Password
-   </button>
-
-   <button
-    type="button"
-    class="nav-button"
-    onclick="logout()"
-   >
-    ↪ Keluar
-   </button>
-
-  </aside>
-
-
-  <!-- MAIN CONTENT -->
-
-  <main class="main">
-
-
-   <!-- DASHBOARD -->
-
-   <section id="page-dashboard">
-
-    <h1 class="page-title">
-     Dashboard ICUDEX
-    </h1>
-
-    <p class="page-subtitle">
-     Ringkasan sistem informasi perawatan kritis.
-    </p>
-
-    <div class="stats">
-
-     <div class="stat">
-
-      <small>Total obat yang dapat diakses</small>
-
-      <strong id="totalMedicines">
-       0
-      </strong>
-
-     </div>
-
-     <div class="stat">
-
-      <small>Nama pengguna</small>
-
-      <strong
-       id="dashboardName"
-       style="font-size:17px"
-      >
-       -
-      </strong>
-
-     </div>
-
-     <div class="stat">
-
-      <small>Hak akses</small>
-
-      <strong
-       id="dashboardRole"
-       style="font-size:18px"
-      >
-       -
-      </strong>
-
-     </div>
-
-    </div>
-
-
-    <div class="notice">
-
-     <b>Keselamatan klinis:</b>
-
-     Informasi obat harus diverifikasi terhadap formularium,
-     SOP, pedoman klinis, dan kebijakan rumah sakit.
-
-     Kalkulator hanya membantu perhitungan aritmetika
-     dan bukan penentu dosis atau terapi pasien.
-
-    </div>
-
-
-    <div class="card">
-
-     <h3>Selamat datang di ICUDEX</h3>
-
-     <p>
-      Gunakan menu Obat ICU untuk mengakses informasi obat
-      dan Kalkulator untuk melakukan perhitungan volume
-      berdasarkan parameter yang dimasukkan.
-     </p>
-
-     <button
-      type="button"
-      onclick="showPage('medicines')"
-     >
-      Buka database obat
-     </button>
-
-    </div>
-
-   </section>
-
-
-   <!-- DATABASE OBAT -->
-
-   <section id="page-medicines" class="hidden">
-
-    <h1 class="page-title">
-     Database Obat ICU
-    </h1>
-
-    <p class="page-subtitle">
-     Pencarian dan pengelolaan informasi obat.
-    </p>
-
-
-    <input
-     id="medicineSearch"
-     type="search"
-     placeholder="Cari nama obat, generik, atau kategori..."
-    >
-
-
-    <!-- FORM OBAT ADMIN -->
-
-    <div class="card admin-only hidden">
-
-     <h3>Tambah / Perbarui Obat</h3>
-
-     <form
-      id="medicineForm"
-      class="formgrid"
-     >
-
-      <div>
-
-       <label>Nama obat</label>
-
-       <input
-        name="name"
-        required
-        placeholder="Nama obat"
-       >
-
-      </div>
-
-      <div>
-
-       <label>Kategori</label>
-
-       <input
-        name="category"
-        required
-        placeholder="Contoh: Vasopressor"
-       >
-
-      </div>
-
-      <div>
-
-       <label>Nama generik</label>
-
-       <input
-        name="generic"
-        required
-        placeholder="Nama generik"
-       >
-
-      </div>
-
-      <div>
-
-       <label>Konsentrasi</label>
-
-       <input
-        name="concentration"
-        required
-        placeholder="Contoh: 4 mg/4 mL"
-       >
-
-      </div>
-
-      <div class="full">
-
-       <label>Deskripsi / Informasi obat</label>
-
-       <textarea
-        name="description"
-        rows="4"
-        required
-        placeholder="Informasi obat..."
-       ></textarea>
-
-      </div>
-
-      <div class="full">
-
-       <label>Referensi sumber</label>
-
-       <input
-        name="reference"
-        required
-        placeholder="Pedoman, formularium, SOP, atau sumber ilmiah"
-       >
-
-      </div>
-
-      <div class="full">
-
-       <button type="submit">
-        Simpan obat
-       </button>
-
-      </div>
-
-     </form>
-
-    </div>
-
-
-    <!-- LIST OBAT -->
-
-    <div
-     id="medicineList"
-     class="medgrid"
-    >
-
-     <div class="card">
-      Memuat database obat...
-     </div>
-
-    </div>
-
-   </section>
-
-
-   <!-- KALKULATOR -->
-
-   <section id="page-calculator" class="hidden">
-
-    <h1 class="page-title">
-     Kalkulator ICUDEX
-    </h1>
-
-    <p class="page-subtitle">
-     Perhitungan aritmetika volume dan waktu.
-    </p>
-
-
-    <div class="notice">
-
-     <b>Perhatian:</b>
-
-     Kalkulator ini hanya menghitung laju volume.
-     Tidak menentukan dosis obat, konsentrasi,
-     maupun pengaturan terapi pasien.
-
-     Hasil harus diperiksa oleh petugas berwenang.
-
-    </div>
-
-
-    <div class="card">
-
-     <h3>Hitung Laju Volume</h3>
-
-     <div class="grid2">
-
-      <div>
-
-       <label>Total volume (mL)</label>
-
-       <input
-        id="calcVolume"
-        type="number"
-        min="0.01"
-        step="any"
-        placeholder="Contoh: 100"
-       >
-
-      </div>
-
-      <div>
-
-       <label>Durasi (jam)</label>
-
-       <input
-        id="calcTime"
-        type="number"
-        min="0.01"
-        step="any"
-        placeholder="Contoh: 2"
-       >
-
-      </div>
-
-     </div>
-
-     <button
-      type="button"
-      onclick="calculateRate()"
-     >
-      Hitung laju volume
-     </button>
-
-
-     <div
-      id="calcResult"
-      class="result hidden"
-      aria-live="polite"
-     ></div>
-
-    </div>
-
-   </section>
-
-
-   <!-- PENGELOLAAN AKUN -->
-
-   <section id="page-accounts" class="hidden">
-
-    <h1 class="page-title">
-     Pengelolaan Akun
-    </h1>
-
-    <p class="page-subtitle">
-     Pengelolaan pengguna khusus administrator.
-    </p>
-
-
-    <div class="notice">
-
-     Administrator bertanggung jawab terhadap
-     pembuatan akun, aktivasi, penonaktifan,
-     dan reset password pengguna.
-
-    </div>
-
-
-    <div class="card">
-
-     <h3>Buat Akun Staf</h3>
-
-     <form
-      id="accountForm"
-      class="formgrid"
-     >
-
-      <div>
-
-       <label>Nama lengkap</label>
-
-       <input
-        name="name"
-        required
-        placeholder="Nama lengkap"
-       >
-
-      </div>
-
-      <div>
-
-       <label>Alamat Gmail</label>
-
-       <input
-        name="email"
-        type="email"
-        required
-        placeholder="nama@gmail.com"
-       >
-
-      </div>
-
-      <div>
-
-       <label>Role pengguna</label>
-
-       <select name="role" required>
-
-        <option value="nurse">
-         Perawat
-        </option>
-
-        <option value="doctor">
-         Dokter
-        </option>
-
-       </select>
-
-      </div>
-
-      <div>
-
-       <label>Password sementara</label>
-
-       <input
-        name="password"
-        type="password"
-        minlength="10"
-        required
-        placeholder="Minimal 10 karakter"
-       >
-
-      </div>
-
-      <div class="full">
-
-       <small>
-        Akun baru harus melalui verifikasi email
-        sebelum diaktifkan.
-       </small>
-
-      </div>
-
-      <div class="full">
-
-       <button type="submit">
-        Buat akun
-       </button>
-
-      </div>
-
-     </form>
-
-    </div>
-
-
-    <div class="card">
-
-     <h3>Daftar Pengguna</h3>
-
-     <div
-      id="accountList"
-      class="tablewrap"
-     >
-      Memuat data pengguna...
-     </div>
-
-    </div>
-
-   </section>
-
-
-   <!-- AKTIVITAS -->
-
-   <section id="page-activity" class="hidden">
-
-    <h1 class="page-title">
-     Riwayat Aktivitas
-    </h1>
-
-    <p class="page-subtitle">
-     Catatan login dan tindakan pengguna yang tercatat.
-    </p>
-
-
-    <div class="card">
-
-     <h3>Log Aktivitas Sistem</h3>
-
-     <input
-      id="activitySearch"
-      type="search"
-      placeholder="Cari email, aktivitas, atau detail..."
-     >
-
-     <div
-      id="activityList"
-      class="tablewrap"
-     >
-      Memuat aktivitas...
-     </div>
-
-    </div>
-
-   </section>
-
-
-   <!-- PASSWORD -->
-
-   <section id="page-password" class="hidden">
-
-    <h1 class="page-title">
-     Pengaturan Password
-    </h1>
-
-    <p class="page-subtitle">
-     Perbarui password akun Anda.
-    </p>
-
-
-    <div class="card">
-
-     <h3>Ganti Password</h3>
-
-     <form id="passwordForm">
-
-      <label>Password lama</label>
-
-      <input
-       name="oldPassword"
-       type="password"
-       autocomplete="current-password"
-       required
-      >
-
-      <label>Password baru</label>
-
-      <input
-       name="newPassword"
-       type="password"
-       minlength="10"
-       autocomplete="new-password"
-       required
-      >
-
-      <label>Ulangi password baru</label>
-
-      <input
-       name="confirmPassword"
-       type="password"
-       minlength="10"
-       autocomplete="new-password"
-       required
-      >
-
+  <div class="login-card">
+    <div class="logo">ICU</div>
+    <h1>ICUDEX</h1>
+    <p class="tagline">SMART CRITICAL CARE SYSTEM</p>
+
+    <div id="loginPanel">
       <div class="hint">
-       Password minimal 10 karakter,
-       mengandung huruf besar, huruf kecil, dan angka.
+        Selamat datang di ICUDEX. Masuk menggunakan akun yang telah terdaftar untuk mengakses sistem informasi perawatan kritis.
       </div>
 
-      <button type="submit">
-       Ganti password
-      </button>
+      <form id="loginForm">
+        <label>Alamat Gmail</label>
+        <input id="loginEmail" type="email" autocomplete="username" placeholder="nama@gmail.com" required>
 
-     </form>
+        <label>Password</label>
+        <div class="password-wrap">
+          <input id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="Masukkan password" required>
+          <button class="eye-button" type="button" data-eye="loginPassword" aria-label="Tampilkan password">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
 
+        <button class="primary" id="loginButton" type="submit">Masuk ke ICUDEX</button>
+      </form>
+
+      <div class="linkrow">
+        <button class="linkbtn" type="button" onclick="showAuth('register')">Daftar akun baru</button>
+        <button class="linkbtn" type="button" onclick="showAuth('forgot')">Lupa password?</button>
+      </div>
     </div>
 
-   </section>
+    <!-- REGISTRASI -->
+    <div id="registerPanel" class="hidden">
+      <div class="auth-title">Pendaftaran akun baru</div>
+      <div class="hint">
+        Daftar menggunakan Gmail aktif. Kode OTP akan dikirim ke email Anda. Akun baru menunggu persetujuan administrator.
+      </div>
 
+      <form id="registerForm">
+        <label>Nama lengkap</label>
+        <input name="name" maxlength="100" required>
 
-   <!-- FOOTER -->
+        <label>Gmail aktif</label>
+        <input name="email" type="email" placeholder="nama@gmail.com" required>
 
-   <div class="footer">
+        <label>Password baru</label>
+        <div class="password-wrap">
+          <input name="password" type="password" minlength="10" autocomplete="new-password" required>
+          <button class="eye-button" type="button" data-eye="password" aria-label="Tampilkan password">
+            <svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
 
-    ICUDEX | SMART CRITICAL CARE SYSTEM
+        <p class="inline-note">Minimal 10 karakter, huruf besar, huruf kecil, dan angka.</p>
 
-    <br>
+        <button class="primary" id="registerOtpButton" type="button" onclick="sendRegisterOtp()">Kirim kode verifikasi</button>
 
-    Extrava Care
+        <div id="registerOtpArea" class="hidden">
+          <label>Kode OTP dari Gmail</label>
+          <input name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required>
+          <button class="primary" type="submit">Verifikasi dan buat akun</button>
+        </div>
+      </form>
 
-    <br>
+      <div class="linkrow">
+        <button class="linkbtn" type="button" onclick="showAuth('login')">Kembali ke login</button>
+      </div>
+    </div>
 
-    Sistem informasi internal.
-    Gunakan sesuai kewenangan.
+    <!-- LUPA PASSWORD -->
+    <div id="forgotPanel" class="hidden">
+      <div class="auth-title">Pemulihan password</div>
+      <div class="hint">Masukkan Gmail terdaftar untuk menerima kode OTP pemulihan.</div>
 
-   </div>
+      <form id="forgotForm">
+        <label>Gmail terdaftar</label>
+        <input name="email" type="email" required>
 
-  </main>
+        <button class="primary" id="forgotOtpButton" type="button" onclick="sendResetOtp()">Kirim kode pemulihan</button>
 
- </div>
+        <div id="forgotOtpArea" class="hidden">
+          <label>Kode OTP</label>
+          <input name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>
 
+          <label>Password baru</label>
+          <div class="password-wrap">
+            <input name="password" type="password" minlength="10" required autocomplete="new-password">
+            <button class="eye-button" type="button" data-eye="password" aria-label="Tampilkan password">
+              <svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+
+          <label>Ulangi password baru</label>
+          <div class="password-wrap">
+            <input name="confirm" type="password" minlength="10" required autocomplete="new-password">
+            <button class="eye-button" type="button" data-eye="confirm" aria-label="Tampilkan password">
+              <svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+
+          <button class="primary" type="submit">Simpan password baru</button>
+        </div>
+      </form>
+
+      <div class="linkrow">
+        <button class="linkbtn" type="button" onclick="showAuth('login')">Kembali ke login</button>
+      </div>
+    </div>
+  </div>
 </section>
 
+<!-- APLIKASI -->
+<section id="appScreen" class="hidden">
+  <header class="topbar">
+    <div class="brand">ICUDEX<small>SMART CRITICAL CARE SYSTEM</small></div>
+    <div class="user-area">
+      <div class="user-info">
+        <div id="userName">Pengguna</div>
+        <small id="userRole"></small>
+      </div>
+      <div class="avatar" id="userAvatar">U</div>
+    </div>
+  </header>
 
-<!-- NOTIFIKASI -->
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="nav-label">MENU UTAMA</div>
+      <button class="nav-button active" onclick="showPage('dashboard',this)">▦ Dashboard</button>
+      <button class="nav-button" onclick="showPage('medicines',this)">⚕ Obat ICU</button>
+      <button class="nav-button" onclick="showPage('calculator',this)">∑ Kalkulator</button>
 
-<div
- id="toast"
- class="toast"
- role="status"
- aria-live="polite"
-></div>
+      <div class="nav-label admin-only hidden">ADMINISTRATOR</div>
+      <button class="nav-button admin-only hidden" onclick="showPage('accounts',this)">♙ Pengelolaan akun</button>
+      <button class="nav-button admin-only hidden" onclick="showPage('activity',this)">▤ Riwayat aktivitas</button>
 
+      <button class="nav-button" onclick="showPage('password',this)">⚙ Password</button>
+      <button class="nav-button" onclick="logout()">↪ Keluar</button>
+    </aside>
 
-<!-- JAVASCRIPT TERPISAH -->
+    <main class="main">
 
-<script src="/app.js" defer></script>
+      <!-- DASHBOARD -->
+      <section id="page-dashboard">
+        <h1 class="page-title">Dashboard ICUDEX</h1>
+        <p class="page-subtitle">Ringkasan sistem informasi perawatan kritis.</p>
+
+        <div class="stats">
+          <div class="stat"><small>Obat yang dapat diakses</small><strong id="totalMedicines">0</strong></div>
+          <div class="stat"><small>Nama pengguna</small><strong id="dashboardName">-</strong></div>
+          <div class="stat"><small>Hak akses</small><strong id="dashboardRole">-</strong></div>
+        </div>
+
+        <div class="notice">
+          <b>Keselamatan klinis:</b> Informasi obat harus diverifikasi terhadap formularium, SOP rumah sakit, instruksi dokter, dan referensi resmi.
+        </div>
+
+        <div class="card">
+          <h3>Selamat datang di ICUDEX</h3>
+          <p>Gunakan menu Obat ICU untuk mencari informasi obat dan menu Kalkulator untuk perhitungan aritmetika volume per waktu.</p>
+          <div class="actions">
+            <button onclick="showPage('medicines')">Buka database obat</button>
+            <button class="secondary" onclick="showPage('calculator')">Buka kalkulator</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- OBAT -->
+      <section id="page-medicines" class="hidden">
+        <h1 class="page-title">Database Obat ICU</h1>
+        <p class="page-subtitle">Pencarian dan pengelolaan informasi obat.</p>
+
+        <div class="toolbar">
+          <input id="medicineSearch" placeholder="Cari nama obat, generik, atau kategori..." oninput="renderMedicines()">
+        </div>
+
+        <div class="card admin-only hidden">
+          <h3>Tambah / perbarui obat</h3>
+          <form id="medicineForm" class="formgrid">
+            <div><label>Nama obat</label><input name="name" required></div>
+            <div><label>Kategori</label><input name="category" required></div>
+            <div><label>Nama generik</label><input name="generic" required></div>
+            <div><label>Konsentrasi</label><input name="concentration" required></div>
+            <div class="full"><label>Deskripsi / informasi klinis</label><textarea name="description" rows="3" required></textarea></div>
+            <div class="full"><label>Referensi sumber</label><input name="reference" required></div>
+            <div class="full"><button type="submit">Simpan obat</button></div>
+          </form>
+          <p class="inline-note">Obat baru berstatus Perlu Verifikasi sampai diperiksa oleh validator berwenang.</p>
+        </div>
+
+        <div id="medicineList" class="medgrid"></div>
+      </section>
+
+      <!-- KALKULATOR -->
+      <section id="page-calculator" class="hidden">
+        <h1 class="page-title">Kalkulator ICUDEX</h1>
+        <p class="page-subtitle">Perhitungan aritmetika volume dan waktu.</p>
+
+        <div class="notice">Kalkulator ini hanya menghitung volume dibagi durasi. Tidak menentukan dosis obat atau pengaturan terapi.</div>
+
+        <div class="card">
+          <h3>Hitung laju volume</h3>
+          <div class="grid2">
+            <div><label>Total volume (mL)</label><input id="calcVolume" type="number" min="0.01" step="any" placeholder="Contoh: 100"></div>
+            <div><label>Durasi (jam)</label><input id="calcTime" type="number" min="0.01" step="any" placeholder="Contoh: 2"></div>
+          </div>
+          <button id="calcButton" onclick="calculateRate()">Hitung laju volume</button>
+          <div id="calcResult" class="result hidden"></div>
+        </div>
+      </section>
+
+      <!-- AKUN ADMIN -->
+      <section id="page-accounts" class="hidden">
+        <h1 class="page-title">Pengelolaan Akun</h1>
+        <p class="page-subtitle">Pengelolaan akun staf oleh administrator.</p>
+
+        <div class="card">
+          <h3>Buat akun staf</h3>
+          <form id="accountForm" class="formgrid">
+            <div><label>Nama lengkap</label><input name="name" required></div>
+            <div><label>Gmail</label><input name="email" type="email" required></div>
+            <div><label>Role</label><select name="role"><option value="nurse">Perawat</option><option value="doctor">Dokter</option></select></div>
+            <div>
+              <label>Password sementara</label>
+              <div class="password-wrap">
+                <input name="password" type="password" minlength="10" required>
+                <button class="eye-button" type="button" data-eye="password" aria-label="Tampilkan password"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+              </div>
+            </div>
+            <div class="full"><button id="createAccountButton" type="submit">Buat akun</button></div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="page-head">
+            <h3>Daftar pengguna</h3>
+            <button class="secondary smallbtn" onclick="loadUsers()">Muat ulang</button>
+          </div>
+          <div id="accountList" class="tablewrap">Memuat data...</div>
+        </div>
+      </section>
+
+      <!-- AKTIVITAS -->
+      <section id="page-activity" class="hidden">
+        <h1 class="page-title">Riwayat Aktivitas</h1>
+        <p class="page-subtitle">Catatan login dan tindakan pengguna.</p>
+        <div class="card">
+          <button class="secondary smallbtn" onclick="loadActivity()">Muat ulang</button>
+          <div id="activityList" class="tablewrap">Memuat aktivitas...</div>
+        </div>
+      </section>
+
+      <!-- PASSWORD -->
+      <section id="page-password" class="hidden">
+        <h1 class="page-title">Pengaturan Password</h1>
+        <p class="page-subtitle">Perbarui password akun Anda.</p>
+
+        <div class="card">
+          <form id="passwordForm">
+            <label>Password lama</label>
+            <div class="password-wrap">
+              <input name="oldPassword" type="password" required autocomplete="current-password">
+              <button class="eye-button" type="button" data-eye="oldPassword" aria-label="Tampilkan password"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+            </div>
+
+            <label>Password baru</label>
+            <div class="password-wrap">
+              <input name="newPassword" type="password" minlength="10" required autocomplete="new-password">
+              <button class="eye-button" type="button" data-eye="newPassword" aria-label="Tampilkan password"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+            </div>
+
+            <label>Ulangi password baru</label>
+            <div class="password-wrap">
+              <input name="confirmPassword" type="password" minlength="10" required autocomplete="new-password">
+              <button class="eye-button" type="button" data-eye="confirmPassword" aria-label="Tampilkan password"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+            </div>
+
+            <p class="inline-note">Minimal 10 karakter, huruf besar, huruf kecil, dan angka.</p>
+            <button type="submit">Ganti password</button>
+          </form>
+        </div>
+      </section>
+
+      <div class="footer">
+        ICUDEX | SMART CRITICAL CARE SYSTEM<br>
+        Sistem informasi internal. Gunakan sesuai kewenangan dan kebijakan institusi.
+      </div>
+    </main>
+  </div>
+</section>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 </body>
 </html>
