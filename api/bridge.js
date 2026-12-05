@@ -5,16 +5,13 @@
  * ICUDEX | EXTRAVA CARE
  * SECURE API BRIDGE
  *
- * Architecture:
  * Frontend -> Vercel -> Google Apps Script
  *
- * Environment Variables:
+ * Required Environment Variables:
  * ICUDEX_GAS_URL
  * ICUDEX_BRIDGE_SECRET
  * =====================================================
  */
-
-/* ================= CONFIGURATION ================= */
 
 const CONFIG = Object.freeze({
   MAX_BODY_SIZE: 128 * 1024,
@@ -49,7 +46,9 @@ const ALLOWED_ACTIONS = new Set([
   "verifyMedicine",
 
   "getActivity",
+
   "calculateFlowRate",
+  "calculateInfusion",
 
   "getSystemStatus"
 ]);
@@ -66,6 +65,7 @@ function setSecurityHeaders(res) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
 }
 
 /* ================= REQUEST VALIDATION ================= */
@@ -303,7 +303,7 @@ module.exports = async function handler(req, res) {
 
   setSecurityHeaders(res);
 
-  /* 1. Validasi metode */
+  // 1. Validasi metode
 
   if (!validateMethod(req, res)) {
     return;
@@ -311,19 +311,19 @@ module.exports = async function handler(req, res) {
 
   try {
 
-    /* 2. Ambil konfigurasi */
+    // 2. Ambil konfigurasi
 
     const config = getConfiguration();
 
-    /* 3. Validasi data masuk */
+    // 3. Validasi data masuk
 
     const body = getRequestBody(req);
 
-    /* 4. Validasi action dan parameter */
+    // 4. Validasi action dan parameter
 
     const { action, args } = validateAction(body);
 
-    /* 5. Hubungkan dengan Google Apps Script */
+    // 5. Hubungkan dengan Google Apps Script
 
     const result = await callGoogleAppsScript(
       config.gasUrl,
@@ -332,7 +332,7 @@ module.exports = async function handler(req, res) {
       args
     );
 
-    /* 6. Tangani kegagalan aplikasi */
+    // 6. Tangani kegagalan aplikasi
 
     if (!result.success) {
       return sendJson(res, 400, {
@@ -341,7 +341,7 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    /* 7. Respons sukses */
+    // 7. Respons sukses
 
     return sendJson(res, 200, {
       success: true,
