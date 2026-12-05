@@ -1,1245 +1,540 @@
-"use strict";
-
-/* =====================================================
-   ICUDEX / EXTRAVA CARE
-   FRONTEND APPLICATION
-   GitHub + Vercel + Google Apps Script
-===================================================== */
-
-let token = localStorage.getItem("icudex_token") || "";
-let currentUser = null;
-let medicines = [];
-let activityRows = [];
-let editingMedicineId = null;
-let registerOtpSent = false;
-let resetOtpSent = false;
-let toastTimer = null;
-
-const API_ENDPOINT = "/api/bridge";
-
-/* ================= UTILITAS ================= */
-
-const $ = id => document.getElementById(id);
-
-function esc(value) {
-  return String(value ?? "").replace(/[&<>"']/g, c => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  })[c]);
+:root {
+  --navy:#10243b;
+  --navy2:#183954;
+  --blue:#176b87;
+  --teal:#159b91;
+  --bg:#f3f6fa;
+  --surface:#ffffff;
+  --text:#203047;
+  --muted:#718096;
+  --border:#e3eaf1;
+  --red:#c83f4b;
+  --green:#16845b;
+  --shadow:0 14px 40px rgba(16,36,59,.10);
 }
 
-function toast(message) {
-  const el = $("toast");
-  if (!el) return;
+* { box-sizing:border-box; }
 
-  el.textContent = message || "Selesai";
-  el.style.display = "block";
-
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    el.style.display = "none";
-  }, 4500);
+body {
+  margin:0;
+  font-family:Inter,Arial,sans-serif;
+  background:var(--bg);
+  color:var(--text);
 }
 
-function validPassword(value) {
-  return value.length >= 10 &&
-    /[A-Z]/.test(value) &&
-    /[a-z]/.test(value) &&
-    /[0-9]/.test(value);
+button,input,select,textarea { font:inherit; }
+button { cursor:pointer; border:0; border-radius:9px; padding:11px 15px; background:var(--blue); color:white; font-weight:700; transition:.18s; }
+button:hover { filter:brightness(1.06); }
+button:disabled { opacity:.55; cursor:wait; }
+.hidden { display:none!important; }
+
+label {
+  display:block;
+  font-size:13px;
+  font-weight:700;
+  margin:10px 0 6px;
+  color:#34465c;
 }
 
-function roleLabel(role) {
-  return ({
-    admin: "Administrator",
-    nurse: "Perawat",
-    doctor: "Dokter"
-  })[role] || role || "-";
+input,select,textarea {
+  width:100%;
+  padding:12px;
+  border:1px solid var(--border);
+  border-radius:9px;
+  margin:0 0 11px;
+  background:white;
+  color:var(--text);
+  outline:none;
 }
 
-function isAdmin() {
-  return !!currentUser && currentUser.role === "admin";
+input:focus,select:focus,textarea:focus {
+  border-color:var(--teal);
+  box-shadow:0 0 0 3px #159b911c;
 }
 
-function formatDate(value) {
-  if (!value) return "-";
-  const date = new Date(value);
-  return isNaN(date.getTime())
-    ? String(value)
-    : date.toLocaleString("id-ID");
+small,.muted { color:var(--muted); }
+p { line-height:1.55; }
+
+.primary { width:100%; padding:13px; }
+.secondary { background:#64748b; }
+.success { background:var(--green); }
+.danger { background:var(--red); }
+
+.login-screen {
+  min-height:100vh;
+  display:grid;
+  place-items:center;
+  padding:22px;
+  background:radial-gradient(circle at 15% 15%,#28738a 0,#176b87 25%,transparent 52%),linear-gradient(135deg,#10243b,#0c3146);
 }
 
-function setBusy(id, busy, normalText, busyText) {
-  const button = $(id);
-  if (!button) return;
-
-  if (!button.dataset.normalText) {
-    button.dataset.normalText = normalText || button.textContent;
-  }
-
-  button.disabled = !!busy;
-  button.textContent = busy
-    ? (busyText || "Memproses...")
-    : (normalText || button.dataset.normalText);
+.login-card {
+  width:min(100%,480px);
+  background:white;
+  border-radius:23px;
+  padding:30px;
+  box-shadow:0 24px 70px #0004;
 }
 
-function server(method, args = [], onSuccess, onFailure) {
-  fetch(API_ENDPOINT, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      action: method,
-      args: args
-    })
-  })
-    .then(async response => {
-      let result;
-
-      try {
-        result = await response.json();
-      } catch (e) {
-        throw new Error("Respons server tidak valid. Periksa API Bridge Vercel.");
-      }
-
-      if (!response.ok || !result.success) {
-        throw new Error(
-          result.error || "Koneksi ke server gagal."
-        );
-      }
-
-      return result.data;
-    })
-    .then(data => {
-      if (typeof onSuccess === "function") {
-        onSuccess(data);
-      }
-    })
-    .catch(error => {
-      const message = error.message || "Terjadi kesalahan.";
-
-      if (typeof onFailure === "function") {
-        onFailure(error);
-      } else {
-        toast(message);
-      }
-    });
+.logo {
+  width:58px;
+  height:58px;
+  border-radius:17px;
+  background:linear-gradient(145deg,var(--navy),var(--teal));
+  color:white;
+  display:grid;
+  place-items:center;
+  font-size:20px;
+  font-weight:900;
 }
 
-/* ================= PANEL UNDANGAN ================= */
-
-// Menambahkan panel undangan jika belum tersedia di index.html.
-function ensureInvitePanel() {
-  if ($("invitePanel")) return;
-
-  const loginPanel = $("loginPanel");
-  const loginCard = document.querySelector(".login-card");
-
-  if (!loginPanel || !loginCard) return;
-
-  const inviteLink = document.createElement("div");
-  inviteLink.className = "linkrow";
-  inviteLink.innerHTML = `
-    <button class="linkbtn" type="button"
-      onclick="showAuth('invite')">
-      Verifikasi akun undangan
-    </button>
-  `;
-
-  loginPanel.appendChild(inviteLink);
-
-  const panel = document.createElement("div");
-  panel.id = "invitePanel";
-  panel.className = "hidden";
-
-  panel.innerHTML = `
-    <div class="auth-title">Verifikasi akun undangan</div>
-
-    <div class="hint">
-      Masukkan Gmail yang menerima undangan administrator
-      dan kode OTP yang dikirim ke Gmail tersebut.
-      Setelah verifikasi, akun menunggu aktivasi administrator.
-    </div>
-
-    <form id="inviteForm">
-      <label>Gmail</label>
-      <input name="email" type="email" required>
-
-      <label>Password sementara dari administrator</label>
-      <input name="password" type="password" minlength="10" required>
-
-      <label>Kode OTP</label>
-      <input name="otp" inputmode="numeric"
-        pattern="[0-9]{6}" maxlength="6" required>
-
-      <button class="primary" type="submit">
-        Verifikasi akun
-      </button>
-    </form>
-
-    <div class="linkrow">
-      <button class="linkbtn" type="button"
-        onclick="showAuth('login')">
-        Kembali ke login
-      </button>
-    </div>
-  `;
-
-  loginCard.appendChild(panel);
-
-  $("inviteForm").addEventListener("submit", submitInvite);
+.login-card h1 {
+  margin:15px 0 4px;
+  color:var(--navy);
+  font-size:31px;
 }
 
-function showAuth(which) {
-  ensureInvitePanel();
-
-  ["login", "register", "forgot", "invite"].forEach(name => {
-    const panel = $(name + "Panel");
-    if (panel) {
-      panel.classList.toggle("hidden", name !== which);
-    }
-  });
+.tagline {
+  letter-spacing:3px;
+  font-size:10px;
+  font-weight:800;
+  color:#60738a;
+  margin:0 0 22px;
 }
 
-/* ================= LOGIN ================= */
-
-function submitLogin(e) {
-  e.preventDefault();
-
-  const email = $("loginEmail").value.trim();
-  const password = $("loginPassword").value;
-
-  if (!email || !password) {
-    toast("Email dan password wajib diisi.");
-    return;
-  }
-
-  setBusy(
-    "loginButton",
-    true,
-    "Masuk ke ICUDEX",
-    "Memeriksa akun..."
-  );
-
-  server("loginUser", [email, password], result => {
-    setBusy("loginButton", false, "Masuk ke ICUDEX");
-
-    if (!result || !result.token || !result.user) {
-      toast("Respons login tidak valid.");
-      return;
-    }
-
-    token = result.token;
-    currentUser = result.user;
-
-    localStorage.setItem("icudex_token", token);
-
-    openApp();
-
-    if (result.mustChangePassword) {
-      toast("Password sementara harus segera diganti.");
-      showPage("password");
-    }
-
-  }, error => {
-    setBusy("loginButton", false, "Masuk ke ICUDEX");
-    toast(error.message);
-  });
+.hint {
+  padding:13px;
+  border-radius:11px;
+  background:#edf4f8;
+  color:#40546b;
+  line-height:1.55;
+  font-size:13px;
+  margin:12px 0 17px;
 }
 
-/* ================= REGISTRASI OTP ================= */
-
-function sendRegisterOtp() {
-  const form = $("registerForm");
-  if (!form) return;
-
-  const name = form.elements.name.value.trim();
-  const email = form.elements.email.value.trim();
-  const password = form.elements.password.value;
-
-  if (name.length < 2 || !email) {
-    toast("Lengkapi nama dan Gmail.");
-    return;
-  }
-
-  if (!validPassword(password)) {
-    toast("Password minimal 10 karakter dan harus mengandung huruf besar, kecil, serta angka.");
-    return;
-  }
-
-  setBusy(
-    "registerOtpButton",
-    true,
-    "Kirim kode verifikasi",
-    "Mengirim OTP..."
-  );
-
-  // Registrasi mandiri menggunakan role nurse.
-  server("requestRegistrationOtp", [email, name, "nurse"], result => {
-    setBusy(
-      "registerOtpButton",
-      false,
-      "Kirim ulang kode verifikasi"
-    );
-
-    if ($("registerOtpArea")) {
-      $("registerOtpArea").classList.remove("hidden");
-    }
-
-    registerOtpSent = true;
-    toast(result.message || "Kode OTP dikirim ke Gmail.");
-
-  }, error => {
-    setBusy(
-      "registerOtpButton",
-      false,
-      "Kirim kode verifikasi"
-    );
-    toast(error.message);
-  });
+.auth-title {
+  font-size:18px;
+  font-weight:800;
+  color:var(--navy);
+  margin:4px 0;
 }
 
-function submitRegistration(e) {
-  e.preventDefault();
-
-  const form = e.currentTarget;
-
-  if (!registerOtpSent) {
-    toast("Kirim kode verifikasi terlebih dahulu.");
-    return;
-  }
-
-  const email = form.elements.email.value.trim();
-  const password = form.elements.password.value;
-  const otp = form.elements.otp.value.trim();
-
-  if (!/^\d{6}$/.test(otp)) {
-    toast("Masukkan kode OTP 6 digit.");
-    return;
-  }
-
-  if (!validPassword(password)) {
-    toast("Password belum memenuhi ketentuan.");
-    return;
-  }
-
-  const button = $("registerSubmitButton") ||
-    form.querySelector('button[type="submit"]');
-
-  if (button) {
-    button.disabled = true;
-    button.textContent = "Memverifikasi...";
-  }
-
-  server("verifyRegistrationOtp", [email, otp, password], result => {
-    if (button) {
-      button.disabled = false;
-      button.textContent = "Verifikasi dan buat akun";
-    }
-
-    toast(result.message || "Pendaftaran berhasil.");
-
-    form.reset();
-    registerOtpSent = false;
-
-    $("registerOtpArea")?.classList.add("hidden");
-
-    $("loginEmail").value = email;
-    showAuth("login");
-
-  }, error => {
-    if (button) {
-      button.disabled = false;
-      button.textContent = "Verifikasi dan buat akun";
-    }
-
-    toast(error.message);
-  });
+.inline-note {
+  font-size:12px;
+  color:var(--muted);
+  margin:-3px 0 10px;
 }
 
-/* ================= VERIFIKASI UNDANGAN ================= */
+/* TOMBOL MATA PASSWORD */
 
-function submitInvite(e) {
-  e.preventDefault();
-
-  const form = e.currentTarget;
-
-  const email = form.elements.email.value.trim();
-  const password = form.elements.password.value;
-  const otp = form.elements.otp.value.trim();
-
-  if (!validPassword(password)) {
-    toast("Password sementara tidak memenuhi ketentuan.");
-    return;
-  }
-
-  if (!/^\d{6}$/.test(otp)) {
-    toast("OTP harus terdiri dari 6 digit.");
-    return;
-  }
-
-  const button = form.querySelector('button[type="submit"]');
-  button.disabled = true;
-  button.textContent = "Memverifikasi...";
-
-  server("verifyRegistrationOtp", [email, otp, password], result => {
-    button.disabled = false;
-    button.textContent = "Verifikasi akun";
-
-    toast(result.message || "Email berhasil diverifikasi.");
-
-    form.reset();
-    $("loginEmail").value = email;
-    showAuth("login");
-
-  }, error => {
-    button.disabled = false;
-    button.textContent = "Verifikasi akun";
-    toast(error.message);
-  });
+.password-wrap {
+  position:relative;
+  width:100%;
 }
 
-/* ================= LUPA PASSWORD ================= */
-
-function sendResetOtp() {
-  const form = $("forgotForm");
-  const email = form.elements.email.value.trim();
-
-  if (!email) {
-    toast("Masukkan Gmail terlebih dahulu.");
-    return;
-  }
-
-  setBusy(
-    "forgotOtpButton",
-    true,
-    "Kirim kode pemulihan",
-    "Mengirim OTP..."
-  );
-
-  server("requestPasswordResetOtp", [email], result => {
-    setBusy(
-      "forgotOtpButton",
-      false,
-      "Kirim ulang kode pemulihan"
-    );
-
-    $("forgotOtpArea")?.classList.remove("hidden");
-    resetOtpSent = true;
-
-    toast(result.message || "Instruksi pemulihan diproses.");
-
-  }, error => {
-    setBusy(
-      "forgotOtpButton",
-      false,
-      "Kirim kode pemulihan"
-    );
-    toast(error.message);
-  });
+.password-wrap input {
+  padding-right:53px;
 }
 
-function submitForgot(e) {
-  e.preventDefault();
-
-  const form = e.currentTarget;
-
-  if (!resetOtpSent) {
-    toast("Minta kode pemulihan terlebih dahulu.");
-    return;
-  }
-
-  const email = form.elements.email.value.trim();
-  const otp = form.elements.otp.value.trim();
-  const password = form.elements.password.value;
-  const confirm = form.elements.confirm.value;
-
-  if (password !== confirm) {
-    toast("Konfirmasi password tidak sama.");
-    return;
-  }
-
-  if (!/^\d{6}$/.test(otp)) {
-    toast("Masukkan OTP 6 digit.");
-    return;
-  }
-
-  if (!validPassword(password)) {
-    toast("Password baru belum memenuhi ketentuan.");
-    return;
-  }
-
-  const button = form.querySelector('button[type="submit"]');
-  button.disabled = true;
-  button.textContent = "Menyimpan...";
-
-  server("confirmPasswordReset", [email, otp, password], result => {
-    button.disabled = false;
-    button.textContent = "Simpan password baru";
-
-    toast(result.message || "Password berhasil diperbarui.");
-
-    form.reset();
-    resetOtpSent = false;
-
-    $("forgotOtpArea")?.classList.add("hidden");
-    $("loginEmail").value = email;
-
-    showAuth("login");
-
-  }, error => {
-    button.disabled = false;
-    button.textContent = "Simpan password baru";
-    toast(error.message);
-  });
+.eye-button {
+  position:absolute;
+  right:7px;
+  top:5px;
+  width:38px;
+  height:38px;
+  padding:8px;
+  display:grid;
+  place-items:center;
+  background:#edf2f6;
+  color:#42566d;
+  border:1px solid #e0e8ef;
+  border-radius:8px;
 }
 
-/* ================= APLIKASI UTAMA ================= */
-
-function openApp() {
-  if (!currentUser) return;
-
-  $("loginScreen")?.classList.add("hidden");
-  $("appScreen")?.classList.remove("hidden");
-
-  $("userName").textContent =
-    currentUser.name || currentUser.email;
-
-  $("userRole").textContent = roleLabel(currentUser.role);
-
-  $("dashboardName").textContent =
-    currentUser.name || currentUser.email;
-
-  $("dashboardRole").textContent =
-    roleLabel(currentUser.role);
-
-  $("userAvatar")?.replaceChildren(
-    document.createTextNode(
-      String(currentUser.name || currentUser.email)
-        .trim().split(/\s+/).slice(0, 2)
-        .map(x => x[0] || "").join("").toUpperCase()
-    )
-  );
-
-  document.querySelectorAll(".admin-only").forEach(element => {
-    element.classList.toggle("hidden", !isAdmin());
-  });
-
-  loadData();
+.eye-button:hover {
+  background:#dcebee;
+  color:var(--teal);
 }
 
-function restoreSession() {
-  if (!token) {
-    showLogin();
-    return;
-  }
-
-  server("getAppData", [token], data => {
-    if (!data || !data.user) {
-      clearSession();
-      return;
-    }
-
-    currentUser = data.user;
-    medicines = data.medicines || [];
-
-    openApp();
-
-  }, () => {
-    clearSession();
-  });
+.eye-button svg {
+  width:20px;
+  height:20px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.8;
+  stroke-linecap:round;
+  stroke-linejoin:round;
 }
 
-function showLogin() {
-  $("appScreen")?.classList.add("hidden");
-  $("loginScreen")?.classList.remove("hidden");
-  showAuth("login");
+.eye-button.is-visible {
+  background:#e0f5f0;
+  color:#087b79;
+  border-color:#bce5d8;
 }
 
-function clearSession() {
-  localStorage.removeItem("icudex_token");
-
-  token = "";
-  currentUser = null;
-  medicines = [];
-  activityRows = [];
-
-  showLogin();
-
-  if ($("loginPassword")) {
-    $("loginPassword").value = "";
-  }
+.linkrow {
+  display:flex;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+  margin-top:14px;
 }
 
-function loadData() {
-  if (!token) return;
-
-  server("getAppData", [token], data => {
-    if (!data || !data.user) {
-      clearSession();
-      return;
-    }
-
-    currentUser = data.user;
-    medicines = data.medicines || [];
-
-    if ($("totalMedicines")) {
-      $("totalMedicines").textContent =
-        data.total ?? medicines.length;
-    }
-
-    renderMedicines();
-
-  }, error => {
-    if (/sesi|akun tidak aktif|login kembali/i.test(error.message)) {
-      clearSession();
-    } else {
-      toast(error.message);
-    }
-  });
+.linkbtn {
+  background:none;
+  color:var(--blue);
+  padding:4px 0;
+  text-decoration:underline;
+  font-size:13px;
 }
 
-/* ================= NAVIGASI ================= */
-
-function showPage(page, button) {
-  if (
-    ["accounts", "activity"].includes(page) &&
-    !isAdmin()
-  ) {
-    toast("Akses khusus administrator.");
-    return;
-  }
-
-  document.querySelectorAll("main > section").forEach(section => {
-    section.classList.add("hidden");
-  });
-
-  const target = $("page-" + page);
-  if (!target) return;
-
-  target.classList.remove("hidden");
-
-  document.querySelectorAll(".nav-button").forEach(btn => {
-    btn.classList.remove("active");
-  });
-
-  const active = button ||
-    document.querySelector(
-      `.nav-button[data-page="${page}"]`
-    ) ||
-    [...document.querySelectorAll(".nav-button")].find(btn =>
-      btn.getAttribute("onclick")?.includes("'" + page + "'")
-    );
-
-  if (active) active.classList.add("active");
-
-  if (page === "accounts") loadUsers();
-  if (page === "activity") loadActivity();
-  if (page === "medicines") loadData();
+.topbar {
+  background:var(--navy);
+  color:white;
+  padding:15px 24px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:14px;
+  box-shadow:0 4px 18px #10243b20;
 }
 
-/* ================= DATABASE OBAT ================= */
-
-function medicineComplete(medicine) {
-  return [
-    medicine.name,
-    medicine.category,
-    medicine.generic,
-    medicine.description,
-    medicine.concentration,
-    medicine.reference
-  ].every(value => String(value || "").trim());
+.brand {
+  font-weight:900;
+  font-size:22px;
+  letter-spacing:1px;
 }
 
-function renderMedicines() {
-  const search = (
-    $("medicineSearch")?.value || ""
-  ).toLowerCase().trim();
-
-  const list = medicines.filter(m =>
-    [
-      m.id, m.name, m.category, m.generic,
-      m.description, m.concentration, m.reference
-    ].join(" ").toLowerCase().includes(search)
-  );
-
-  const box = $("medicineList");
-  if (!box) return;
-
-  if (!list.length) {
-    box.innerHTML =
-      "<div class='card'>Obat tidak ditemukan atau belum tersedia untuk role Anda.</div>";
-    return;
-  }
-
-  box.innerHTML = list.map(m => {
-    const complete = medicineComplete(m);
-
-    const statusClass =
-      m.status === "Terverifikasi" ? "green" :
-      m.status === "Ditolak" ? "red" : "orange";
-
-    const actions = isAdmin() ? `
-      <div class="actions">
-        <button class="smallbtn secondary"
-          onclick="editMedicine('${esc(m.id)}')">
-          Edit
-        </button>
-
-        <button class="smallbtn success"
-          ${complete ? "" : "disabled"}
-          onclick="verifyMed('${esc(m.id)}','Terverifikasi')">
-          Verifikasi
-        </button>
-
-        <button class="smallbtn danger"
-          onclick="verifyMed('${esc(m.id)}','Ditolak')">
-          Tolak
-        </button>
-      </div>
-    ` : "";
-
-    return `
-      <article class="medcard">
-        <span class="badge">${esc(m.category || "-")}</span>
-        <h3>${esc(m.name)}</h3>
-        <small>ID: ${esc(m.id)}</small>
-
-        <p><b>Generik:</b> ${esc(m.generic || "-")}</p>
-        <p><b>Konsentrasi:</b> ${esc(m.concentration || "-")}</p>
-        <p>${esc(m.description || "Belum ada deskripsi.")}</p>
-        <p><b>Referensi:</b> ${esc(m.reference || "Belum tersedia")}</p>
-
-        <span class="badge ${statusClass}">
-          ${esc(m.status || "Perlu Verifikasi")}
-        </span>
-
-        ${isAdmin() && !complete
-          ? "<p class='muted'>Data wajib belum lengkap. Verifikasi belum dapat dilakukan.</p>"
-          : ""}
-
-        ${actions}
-      </article>
-    `;
-  }).join("");
+.brand small {
+  display:block;
+  color:#a9c4d2;
+  font-size:10px;
+  letter-spacing:2px;
+  margin-top:4px;
 }
 
-function editMedicine(id) {
-  if (!isAdmin()) {
-    toast("Akses khusus administrator.");
-    return;
-  }
-
-  const medicine = medicines.find(m => String(m.id) === String(id));
-  if (!medicine) {
-    toast("Data obat tidak ditemukan.");
-    return;
-  }
-
-  const form = $("medicineForm");
-  if (!form) return;
-
-  editingMedicineId = id;
-
-  form.elements.name.value = medicine.name || "";
-  form.elements.category.value = medicine.category || "";
-  form.elements.generic.value = medicine.generic || "";
-  form.elements.concentration.value = medicine.concentration || "";
-  form.elements.description.value = medicine.description || "";
-  form.elements.reference.value = medicine.reference || "";
-
-  const button = form.querySelector("button[type='submit']");
-  if (button) button.textContent = "Perbarui obat";
-
-  form.scrollIntoView({
-    behavior: "smooth",
-    block: "center"
-  });
+.user-area {
+  display:flex;
+  align-items:center;
+  gap:12px;
 }
 
-function resetMedicineForm() {
-  const form = $("medicineForm");
-  if (!form) return;
-
-  form.reset();
-  editingMedicineId = null;
-
-  const button = form.querySelector("button[type='submit']");
-  if (button) button.textContent = "Simpan obat";
+.user-info {
+  text-align:right;
+  font-size:13px;
 }
 
-function submitMedicine(e) {
-  e.preventDefault();
-
-  if (!isAdmin()) {
-    toast("Akses khusus administrator.");
-    return;
-  }
-
-  const form = e.currentTarget;
-
-  const data = {
-    name: form.elements.name.value.trim(),
-    category: form.elements.category.value.trim(),
-    generic: form.elements.generic.value.trim(),
-    concentration: form.elements.concentration.value.trim(),
-    description: form.elements.description.value.trim(),
-    reference: form.elements.reference.value.trim()
-  };
-
-  if (!medicineComplete(data)) {
-    toast("Lengkapi nama, kategori, generik, konsentrasi, deskripsi, dan referensi.");
-    return;
-  }
-
-  const editingId = editingMedicineId;
-
-  const action = editingId ? "updateMedicine" : "addMedicine";
-  const args = editingId
-    ? [token, editingId, data]
-    : [token, data];
-
-  const button = form.querySelector("button[type='submit']");
-  button.disabled = true;
-  button.textContent = "Menyimpan...";
-
-  server(action, args, result => {
-    button.disabled = false;
-
-    toast(result.message || "Data obat berhasil disimpan.");
-
-    resetMedicineForm();
-    loadData();
-
-  }, error => {
-    button.disabled = false;
-    button.textContent = editingId ? "Perbarui obat" : "Simpan obat";
-    toast(error.message);
-  });
+.user-info small {
+  display:block;
+  margin-top:3px;
+  color:#b8cad5;
 }
 
-function verifyMed(id, status) {
-  if (!isAdmin()) {
-    toast("Akses khusus administrator.");
-    return;
-  }
-
-  const medicine = medicines.find(m => String(m.id) === String(id));
-  if (!medicine) {
-    toast("Data obat tidak ditemukan.");
-    return;
-  }
-
-  if (status === "Terverifikasi" && !medicineComplete(medicine)) {
-    toast("Data wajib obat belum lengkap.");
-    return;
-  }
-
-  const note = prompt(
-    status === "Terverifikasi"
-      ? "Masukkan catatan pemeriksaan/verifikasi (minimal 5 karakter):"
-      : "Masukkan alasan penolakan (minimal 5 karakter):"
-  );
-
-  if (note === null) return;
-
-  if (note.trim().length < 5) {
-    toast("Catatan minimal 5 karakter.");
-    return;
-  }
-
-  if (!confirm("Konfirmasi perubahan status menjadi " + status + "?")) {
-    return;
-  }
-
-  server("verifyMedicine", [token, id, status, note.trim()], result => {
-    toast(result.message || "Status obat diperbarui.");
-    loadData();
-  });
+.avatar {
+  width:38px;
+  height:38px;
+  border-radius:50%;
+  background:#1d5266;
+  display:grid;
+  place-items:center;
+  color:white;
+  font-weight:800;
 }
 
-/* ================= KALKULATOR ================= */
-
-function calculateRate() {
-  const volume = Number($("calcVolume").value);
-  const duration = Number($("calcTime").value);
-
-  if (
-    !Number.isFinite(volume) ||
-    !Number.isFinite(duration) ||
-    volume <= 0 ||
-    duration <= 0 ||
-    volume > 1000000 ||
-    duration > 10000
-  ) {
-    toast("Masukkan volume dan durasi yang valid.");
-    return;
-  }
-
-  const button = document.querySelector(
-    "#page-calculator button[onclick='calculateRate()']"
-  );
-
-  if (button) {
-    button.disabled = true;
-    button.textContent = "Menghitung...";
-  }
-
-  server("calculateFlowRate", [token, volume, duration], result => {
-    if (button) {
-      button.disabled = false;
-      button.textContent = "Hitung laju volume";
-    }
-
-    const box = $("calcResult");
-
-    box.innerHTML = `
-      <b>Hasil perhitungan</b><br>
-      Total volume: ${esc(result.volumeMl)} mL<br>
-      Durasi: ${esc(result.durationHours)} jam<br>
-      <strong style="font-size:25px;color:#087b79">
-        ${esc(result.mlPerHour)} mL/jam
-      </strong>
-      <p>${esc(result.warning)}</p>
-    `;
-
-    box.classList.remove("hidden");
-
-  }, error => {
-    if (button) {
-      button.disabled = false;
-      button.textContent = "Hitung laju volume";
-    }
-    toast(error.message);
-  });
+.layout {
+  display:flex;
+  min-height:calc(100vh - 68px);
 }
 
-/* ================= PENGELOLAAN AKUN ================= */
-
-function submitAccount(e) {
-  e.preventDefault();
-
-  if (!isAdmin()) {
-    toast("Akses khusus administrator.");
-    return;
-  }
-
-  const form = e.currentTarget;
-
-  const data = {
-    name: form.elements.name.value.trim(),
-    email: form.elements.email.value.trim(),
-    role: form.elements.role.value,
-    password: form.elements.password.value
-  };
-
-  if (data.role !== "nurse" && data.role !== "doctor") {
-    toast("Administrator hanya dapat membuat akun Perawat atau Dokter.");
-    return;
-  }
-
-  if (!validPassword(data.password)) {
-    toast("Password minimal 10 karakter, huruf besar, kecil, dan angka.");
-    return;
-  }
-
-  const button = form.querySelector("button[type='submit']");
-  button.disabled = true;
-  button.textContent = "Membuat akun...";
-
-  server("createUser", [token, data], result => {
-    button.disabled = false;
-    button.textContent = "Buat akun";
-
-    toast(result.message || "Akun dibuat. OTP dikirim ke Gmail.");
-
-    form.reset();
-    loadUsers();
-
-  }, error => {
-    button.disabled = false;
-    button.textContent = "Buat akun";
-    toast(error.message);
-  });
+.sidebar {
+  width:238px;
+  flex-shrink:0;
+  background:white;
+  border-right:1px solid var(--border);
+  padding:18px 13px;
 }
 
-function loadUsers() {
-  if (!isAdmin()) return;
-
-  const box = $("accountList");
-  if (!box) return;
-
-  box.textContent = "Memuat data pengguna...";
-
-  server("getUsers", [token], users => {
-    if (!users || !users.length) {
-      box.innerHTML = "<div class='card'>Belum ada pengguna.</div>";
-      return;
-    }
-
-    box.innerHTML = `
-      <table>
-        <thead>
-          <tr>
-            <th>Nama / Email</th>
-            <th>Role</th>
-            <th>Verifikasi</th>
-            <th>Status</th>
-            <th>Aksi</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${users.map(u => {
-            const verified = !!u.emailVerified;
-            const canActivate = verified && u.status !== "Aktif";
-
-            return `
-              <tr>
-                <td>
-                  <b>${esc(u.name)}</b><br>
-                  <small>${esc(u.email)}</small>
-                </td>
-
-                <td>${esc(roleLabel(u.role))}</td>
-
-                <td>
-                  <span class="badge ${verified ? "green" : "orange"}">
-                    ${verified ? "Terverifikasi" : "Belum verifikasi"}
-                  </span>
-                </td>
-
-                <td>
-                  <span class="badge ${
-                    u.status === "Aktif" ? "green" :
-                    ["Nonaktif", "Ditolak"].includes(u.status) ? "red" : "orange"
-                  }">
-                    ${esc(u.status)}
-                  </span>
-                </td>
-
-                <td>
-                  <div class="actions">
-                    ${canActivate ? `
-                      <button class="smallbtn success"
-                        onclick="changeUserStatus('${esc(u.email)}','Aktif')">
-                        Aktifkan
-                      </button>
-                    ` : ""}
-
-                    ${u.status === "Aktif" && u.email !== currentUser.email ? `
-                      <button class="smallbtn danger"
-                        onclick="changeUserStatus('${esc(u.email)}','Nonaktif')">
-                        Nonaktifkan
-                      </button>
-                    ` : ""}
-
-                    ${u.email !== currentUser.email ? `
-                      <button class="smallbtn secondary"
-                        onclick="adminResetPassword('${esc(u.email)}')">
-                        Reset password
-                      </button>
-                    ` : ""}
-                  </div>
-                </td>
-              </tr>
-            `;
-          }).join("")}
-        </tbody>
-      </table>
-    `;
-
-  }, error => {
-    box.textContent = error.message;
-  });
+.nav-label {
+  font-size:10px;
+  font-weight:800;
+  color:#9aa8b7;
+  letter-spacing:1.5px;
+  padding:10px 11px 8px;
 }
 
-function changeUserStatus(email, status) {
-  if (!isAdmin()) return;
-
-  if (!confirm(
-    "Ubah status akun " + email + " menjadi " + status + "?"
-  )) return;
-
-  server("setUserStatus", [token, email, status], result => {
-    toast(result.message || "Status akun diperbarui.");
-    loadUsers();
-  });
+.nav-button {
+  width:100%;
+  text-align:left;
+  background:transparent;
+  color:#526176;
+  font-weight:600;
+  margin-bottom:5px;
+  padding:12px 13px;
 }
 
-function adminResetPassword(email) {
-  if (!isAdmin()) return;
+.nav-button:hover { background:#f3f7fa; }
+.nav-button.active { background:#e8f5f5; color:#087b79; font-weight:800; }
 
-  const password = prompt(
-    "Masukkan password sementara baru (minimal 10 karakter, huruf besar, kecil, dan angka):"
-  );
+.main {
+  flex:1;
+  min-width:0;
+  padding:26px;
+  max-width:1600px;
+  margin:0 auto;
+}
 
-  if (password === null || password === "") return;
+.page-head {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:15px;
+  margin-bottom:15px;
+}
 
-  if (!validPassword(password)) {
-    toast("Password belum memenuhi ketentuan.");
-    return;
+.page-title {
+  font-size:26px;
+  color:var(--navy);
+  margin:0 0 6px;
+}
+
+.page-subtitle {
+  color:var(--muted);
+  margin:0 0 20px;
+}
+
+.card,.stat {
+  background:white;
+  border:1px solid var(--border);
+  border-radius:15px;
+  padding:19px;
+  margin-bottom:16px;
+  box-shadow:0 3px 12px #10243b06;
+}
+
+.card h3 {
+  margin:0 0 13px;
+  color:var(--navy);
+  font-size:16px;
+}
+
+.stats {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:14px;
+  margin-bottom:18px;
+}
+
+.stat strong {
+  display:block;
+  font-size:25px;
+  margin:9px 0 4px;
+  color:var(--navy);
+  overflow-wrap:anywhere;
+}
+
+.notice {
+  background:#fff5dc;
+  color:#805b17;
+  padding:14px;
+  border-radius:11px;
+  line-height:1.55;
+  font-size:13px;
+  margin-bottom:16px;
+  border:1px solid #f3e5bd;
+}
+
+.grid2,.formgrid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+}
+
+.full { grid-column:1/-1; }
+
+.medgrid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:14px;
+}
+
+.medcard {
+  background:white;
+  border:1px solid var(--border);
+  border-radius:14px;
+  padding:17px;
+  min-width:0;
+}
+
+.medcard h3 {
+  margin:9px 0 5px;
+  font-size:17px;
+  color:var(--navy);
+}
+
+.medcard p {
+  font-size:13px;
+  line-height:1.5;
+  color:var(--muted);
+  overflow-wrap:anywhere;
+  margin:7px 0;
+}
+
+.badge {
+  display:inline-flex;
+  align-items:center;
+  padding:5px 9px;
+  border-radius:20px;
+  background:#e8eef5;
+  color:#46566a;
+  font-size:11px;
+  font-weight:700;
+}
+
+.green { background:#e0f5eb; color:#16734c; }
+.orange { background:#fff1d9; color:#a66b12; }
+.red { background:#ffe6e6; color:#b72f2f; }
+
+.actions {
+  display:flex;
+  gap:7px;
+  flex-wrap:wrap;
+  margin-top:12px;
+}
+
+.smallbtn {
+  padding:8px 10px;
+  font-size:12px;
+}
+
+.toolbar {
+  display:flex;
+  gap:10px;
+  align-items:center;
+  flex-wrap:wrap;
+  margin-bottom:14px;
+}
+
+.toolbar input {
+  margin:0;
+  max-width:360px;
+}
+
+.tablewrap {
+  overflow:auto;
+  border:1px solid var(--border);
+  border-radius:10px;
+}
+
+table {
+  width:100%;
+  border-collapse:collapse;
+  min-width:650px;
+  font-size:13px;
+  background:white;
+}
+
+th,td {
+  text-align:left;
+  padding:12px;
+  border-bottom:1px solid var(--border);
+  vertical-align:middle;
+}
+
+th {
+  background:#f6f9fc;
+  color:#526176;
+  font-size:11px;
+  text-transform:uppercase;
+}
+
+tr:last-child td { border-bottom:0; }
+
+.result {
+  padding:16px;
+  background:#e9f6f2;
+  border-radius:11px;
+  margin-top:15px;
+  line-height:1.65;
+  border:1px solid #cce9dc;
+}
+
+.result strong {
+  font-size:27px;
+  color:#087b79;
+}
+
+.footer {
+  text-align:center;
+  padding:24px 10px;
+  color:var(--muted);
+  font-size:11px;
+  line-height:1.6;
+}
+
+.toast {
+  position:fixed;
+  left:50%;
+  bottom:20px;
+  transform:translateX(-50%);
+  background:#10243b;
+  color:white;
+  padding:13px 18px;
+  border-radius:11px;
+  z-index:200;
+  max-width:92%;
+  display:none;
+  box-shadow:0 5px 25px #0004;
+  font-size:13px;
+}
+
+@media(max-width:850px) {
+  .layout { display:block; }
+
+  .sidebar {
+    width:100%;
+    display:flex;
+    overflow-x:auto;
+    gap:5px;
+    padding:8px;
+    border-right:0;
+    border-bottom:1px solid var(--border);
+    position:sticky;
+    top:0;
+    z-index:20;
   }
 
-  server("resetUserPassword", [token, email, password], result => {
-    toast(result.message || "Password berhasil direset.");
-    loadUsers();
-  });
-}
+  .nav-label { display:none; }
 
-/* ================= RIWAYAT AKTIVITAS ================= */
-
-function loadActivity() {
-  if (!isAdmin()) return;
-
-  const box = $("activityList");
-  if (!box) return;
-
-  box.textContent = "Memuat aktivitas...";
-
-  server("getActivity", [token, { limit: 500 }], logs => {
-    activityRows = logs || [];
-    renderActivity();
-  }, error => {
-    box.textContent = error.message;
-  });
-}
-
-function renderActivity() {
-  const box = $("activityList");
-  if (!box) return;
-
-  const search = (
-    $("activitySearch")?.value || ""
-  ).toLowerCase().trim();
-
-  const logs = activityRows.filter(log =>
-    [
-      log.email, log.activity, log.detail
-    ].join(" ").toLowerCase().includes(search)
-  );
-
-  if (!logs.length) {
-    box.innerHTML = "<div class='card'>Belum ada aktivitas yang cocok.</div>";
-    return;
+  .nav-button {
+    width:auto;
+    white-space:nowrap;
+    flex:0 0 auto;
+    margin:0;
+    font-size:12px;
+    padding:10px;
   }
 
-  box.innerHTML = `
-    <table>
-      <thead>
-        <tr>
-          <th>Waktu</th>
-          <th>Pengguna</th>
-          <th>Aktivitas</th>
-          <th>Detail</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${logs.map(log => `
-          <tr>
-            <td>${esc(formatDate(log.time))}</td>
-            <td>${esc(log.email)}</td>
-            <td>${esc(log.activity)}</td>
-            <td>${esc(log.detail)}</td>
-          </tr>
-        `).join("")}
-      </tbody>
-    </table>
-  `;
+  .main { padding:17px; }
+  .medgrid { grid-template-columns:1fr; }
 }
 
-/* ================= GANTI PASSWORD ================= */
-
-function submitPassword(e) {
-  e.preventDefault();
-
-  const form = e.currentTarget;
-
-  const oldPassword = form.elements.oldPassword.value;
-  const newPassword = form.elements.newPassword.value;
-  const confirmPassword = form.elements.confirmPassword.value;
-
-  if (newPassword !== confirmPassword) {
-    toast("Password baru dan konfirmasi tidak sama.");
-    return;
-  }
-
-  if (!validPassword(newPassword)) {
-    toast("Password minimal 10 karakter dan harus mengandung huruf besar, kecil, serta angka.");
-    return;
-  }
-
-  if (oldPassword === newPassword) {
-    toast("Password baru harus berbeda dari password lama.");
-    return;
-  }
-
-  const button = form.querySelector("button[type='submit']");
-  button.disabled = true;
-  button.textContent = "Menyimpan...";
-
-  server("changePassword", [token, oldPassword, newPassword], result => {
-    button.disabled = false;
-    button.textContent = "Ganti password";
-
-    form.reset();
-    toast(result.message || "Password berhasil diganti.");
-
-  }, error => {
-    button.disabled = false;
-    button.textContent = "Ganti password";
-    toast(error.message);
-  });
+@media(max-width:560px) {
+  .topbar { padding:12px 15px; }
+  .brand { font-size:19px; }
+  .user-info { font-size:11px; }
+  .avatar { width:34px; height:34px; }
+  .main { padding:13px; }
+  .page-title { font-size:22px; }
+  .stats { grid-template-columns:1fr 1fr; gap:9px; }
+  .stat { padding:13px; }
+  .stat strong { font-size:21px; }
+  .grid2,.formgrid { grid-template-columns:1fr; }
+  .full { grid-column:auto; }
+  .login-card { padding:23px; }
+  .page-head { display:block; }
 }
 
-/* ================= LOGOUT ================= */
-
-function logout() {
-  if (!token) {
-    clearSession();
-    return;
-  }
-
-  if (!confirm("Keluar dari ICUDEX?")) return;
-
-  server("logoutUser", [token], result => {
-    toast(result.message || "Anda telah keluar.");
-    clearSession();
-  }, () => {
-    clearSession();
-  });
-}
-
-/* ================= INISIALISASI ================= */
-
-function initializeApp() {
-  ensureInvitePanel();
-
-  $("loginForm")?.addEventListener("submit", submitLogin);
-  $("registerForm")?.addEventListener("submit", submitRegistration);
-  $("forgotForm")?.addEventListener("submit", submitForgot);
-  $("medicineForm")?.addEventListener("submit", submitMedicine);
-  $("accountForm")?.addEventListener("submit", submitAccount);
-  $("passwordForm")?.addEventListener("submit", submitPassword);
-
-  $("medicineSearch")?.addEventListener("input", renderMedicines);
-  $("activitySearch")?.addEventListener("input", renderActivity);
-
-  // Hilangkan pilihan role admin dari formulir pembuatan akun staf.
-  const roleSelect = $("accountForm")?.elements.role;
-  if (roleSelect) {
-    [...roleSelect.options].forEach(option => {
-      if (option.value === "admin") option.remove();
-    });
-  }
-
-  restoreSession();
-}
-
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initializeApp);
-} else {
-  initializeApp();
+@media(max-width:370px) {
+  .stats { grid-template-columns:1fr; }
+  .linkrow { display:grid; }
 }
