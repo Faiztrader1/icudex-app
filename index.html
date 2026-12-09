@@ -4,12 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#10243b">
+<meta name="extrava-build" content="EC-25-FULL-REPLACE-02">
 <title>Extrava Care | Smart Critical Care System</title>
-<meta name="extrava-build" content="EC-24-WEB-01">
-<style id="criticalVisibility">
-.hidden,[hidden] { display:none!important; }
-</style>
-<link rel="stylesheet" href="/style.css?v=EC-24-WEB-01">
+<link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <section id="loginScreen" class="login-screen">
@@ -52,11 +49,11 @@
       </form><div class="linkrow"><button class="linkbtn" type="button" data-auth="login">Kembali ke login</button></div>
     </div>
     <p class="inline-note" style="margin-top:18px">Sistem informasi internal • Gunakan akun pribadi yang telah diotorisasi.</p>
-    <p id="buildLabel" class="inline-note" style="text-align:center;margin:12px 0 0">Versi tampilan: EC-24-WEB-01 (Vercel)</p>
+    <p id="buildLabel" class="inline-note" style="text-align:center;margin:12px 0 0">Versi tampilan: EC-25-FULL-REPLACE-02 | GitHub / Vercel</p>
   </div>
 </section>
 <section id="appScreen" class="hidden" hidden>
-  <header class="topbar"><div class="brand">EXTRAVA CARE<small>SMART CRITICAL CARE SYSTEM</small></div><div class="user-area"><div class="user-info"><div id="userName">Pengguna</div><small id="userRole"></small></div><div id="userAvatar" class="avatar">U</div></div></header>
+  <header class="topbar"><div class="brand">EXTRAVA CARE<small>SMART CRITICAL CARE SYSTEM</small></div><div id="profileMenuWrap" class="profile-menu-wrap"><button type="button" id="profileMenuToggle" class="account-identity account-identity-header profile-menu-trigger" aria-label="Buka menu profil" aria-haspopup="true" aria-expanded="false" aria-controls="profileDropdown"><span id="userAvatar" class="avatar">U</span><span class="identity-copy"><strong id="userName">Pengguna</strong><span id="userEmail">—</span><span id="userRole">—</span></span><span class="profile-chevron" aria-hidden="true">⌄</span></button><div id="profileDropdown" class="profile-dropdown hidden" role="menu" aria-label="Menu profil" hidden><div class="profile-dropdown-heading">Menu akun</div><button type="button" class="profile-dropdown-item" role="menuitem" data-page="dashboard">▦ Dashboard</button><button type="button" class="profile-dropdown-item" role="menuitem" data-goto="profile">♙ Profil akun</button><button type="button" id="profileLogoutButton" class="profile-dropdown-item danger-text" role="menuitem">↪ Keluar / Logout</button></div></div></header>
   <div class="layout">
     <aside class="sidebar" aria-label="Menu aplikasi">
       <div class="nav-label">MENU UTAMA</div>
@@ -75,36 +72,37 @@
         <div class="page-head"><div><h1 class="page-title">Dashboard</h1><p class="page-subtitle">Ringkasan sistem informasi perawatan kritis.</p></div><button id="reloadDashboard" class="secondary smallbtn">Muat ulang</button></div>
         <div class="stats">
           <div class="stat"><span class="stat-icon">⚕</span><span class="stat-label">Total database obat</span><strong id="totalDatabase">—</strong><span class="stat-label">Seluruh obat terdaftar</span></div>
-          <div class="stat"><span class="stat-icon">✓</span><span class="stat-label">Terverifikasi</span><strong id="totalVerified">—</strong><span class="stat-label">Terverifikasi dan informasi lengkap</span></div>
+          <div class="stat"><span class="stat-icon">✓</span><span class="stat-label">Terverifikasi</span><strong id="totalVerified">—</strong><span class="stat-label">Status verifikasi tersimpan</span></div>
           <div class="stat"><span class="stat-icon">!</span><span class="stat-label">Perlu verifikasi</span><strong id="totalPending">—</strong><span class="stat-label">Menunggu pemeriksaan</span></div>
           <div class="stat"><span class="stat-icon">♙</span><span class="stat-label">Dapat diakses akun</span><strong id="totalMedicines">—</strong><span class="stat-label">Sesuai hak akses dan kelengkapan</span></div>
         </div>
         <div class="notice"><b>Keselamatan klinis:</b> Informasi obat harus diverifikasi terhadap formularium, SOP rumah sakit, instruksi dokter dan referensi resmi. Extrava Care bukan pengganti penilaian klinis.</div>
         <div class="card"><h3>Selamat datang di Extrava Care</h3><p>Gunakan menu Obat ICU, Kalkulator dan Pasien Pulang sesuai kewenangan.</p><div class="actions"><button data-goto="medicines">Buka database obat</button><button class="secondary" data-goto="calculator">Buka kalkulator</button><button class="secondary" data-goto="discharge">Tracking pasien pulang</button></div></div>
-        <div class="card"><h3>Informasi akun</h3><p id="dashboardUser" class="muted">—</p><p id="dashboardRole" class="muted">—</p></div>
+        <div id="dashboardProfileCard" class="card profile-card"><h3>Profil akun</h3><div class="account-identity"><div id="dashboardAvatar" class="avatar profile-avatar">U</div><div class="identity-copy"><strong id="dashboardUser">—</strong><span id="dashboardEmail">—</span><span id="dashboardRole">—</span></div></div></div>
       </section>
       <section id="page-medicines" class="page-section hidden" hidden>
-        <div class="page-head"><div><h1 class="page-title">Database Obat ICU</h1><p class="page-subtitle">Pencarian dan pengelolaan informasi obat.</p></div><button id="reloadMedicines" class="secondary smallbtn">Muat ulang</button></div>
-        <div class="toolbar"><input id="medicineSearch" placeholder="Cari nama obat, generik, atau kategori..."><select id="medicineStatus" aria-label="Filter status obat"><option value="">Semua status</option><option>Terverifikasi</option><option>Perlu Verifikasi</option><option>Ditolak</option></select><span class="muted" id="medicineCount"></span></div>
-        <div class="notice notice-blue">Informasi generik, konsentrasi, deskripsi dan sumber harus diperiksa terhadap produk yang tersedia dan formularium rumah sakit. Data tidak lengkap tidak dianggap terverifikasi. Jangan menebak konsentrasi atau mengisi sumber palsu.</div><div class="card admin-only hidden" hidden><h3>Tambah obat baru</h3><form id="medicineForm" class="formgrid">
+        <div class="page-head"><div><h1 class="page-title">Database Obat ICU</h1><p class="page-subtitle">Lihat seluruh informasi dan status verifikasi obat.</p></div><button id="reloadMedicines" class="secondary smallbtn">Muat ulang</button></div>
+        <div id="medicineReadOnlyNotice" class="notice notice-blue hidden" hidden>Anda dapat melihat seluruh daftar obat beserta status verifikasinya. Hak tambah, edit, dan verifikasi hanya dimiliki Administrator/pengelola yang diotorisasi. Data yang belum terverifikasi tidak boleh dijadikan referensi klinis.</div>
+        <div class="toolbar"><input id="medicineSearch" placeholder="Cari nama obat, generik, atau kategori..." aria-label="Cari obat"><select id="medicineStatus" aria-label="Filter status obat"><option value="">Semua status</option><option value="Terverifikasi">Terverifikasi</option><option value="Perlu Verifikasi">Perlu Verifikasi</option><option value="Ditolak">Ditolak</option></select><span class="muted" id="medicineCount"></span></div>
+        <div class="card admin-only hidden" hidden><h3>Tambah obat baru</h3><form id="medicineForm" class="formgrid">
           <label>Nama obat<input name="name" required maxlength="160"></label><label>Kategori<input name="category" required maxlength="120"></label><label>Nama generik<input name="generic" required maxlength="200"></label><label>Konsentrasi<input name="concentration" required maxlength="300"></label><label class="full">Deskripsi / informasi klinis<textarea name="description" rows="3" required maxlength="6000"></textarea></label><label class="full">Referensi sumber<input name="reference" required maxlength="2000"></label><div class="full"><button type="submit">Simpan obat</button></div>
-        </form><p class="status-help">Data baru dan perubahan informasi otomatis Perlu Verifikasi. Verifikasi hanya oleh petugas yang berwenang berdasarkan sumber resmi.</p></div><div id="medicineList" class="medgrid"></div>
+        </form><p class="status-help">Data baru otomatis Perlu Verifikasi. Perubahan nilai lama memerlukan pemeriksaan ulang.</p></div><div id="medicineList" class="medgrid"></div>
       </section>
       <section id="page-calculator" class="page-section hidden" hidden>
         <h1 class="page-title">Kalkulator</h1><p class="page-subtitle">Perhitungan aritmetika.</p><div class="notice">Tidak menentukan dosis, konsentrasi terapi, atau pengaturan alat. Gunakan instruksi klinis dan verifikasi hasil.</div>
-        <div class="card"><label>Jenis perhitungan<select id="calcMode"><option value="pump_rate">Volume ÷ durasi (mL/jam)</option><option value="drops_per_minute">Tetes per menit</option><option value="duration">Durasi dari volume dan laju</option><option value="unit_conversion">Konversi satuan</option></select></label><form id="calcForm"><div id="calcFields" class="grid2"></div><p id="calcHint" class="inline-note">Pratinjau otomatis setelah semua angka terisi. Klik tombol untuk pemeriksaan server dan audit.</p><button id="calcButton" type="submit">Periksa & catat hasil</button></form><div id="calcResult" class="result hidden" hidden></div></div>
+        <div class="card"><label>Jenis perhitungan<select id="calcMode"><option value="pump_rate">Volume ÷ durasi (mL/jam)</option><option value="drops_per_minute">Tetes per menit</option><option value="duration">Durasi dari volume dan laju</option><option value="unit_conversion">Konversi satuan</option></select></label><form id="calcForm"><div id="calcFields" class="grid2"></div><button id="calcButton" type="submit">Hitung</button></form><div id="calcResult" class="result hidden" hidden></div></div>
       </section>
       <section id="page-discharge" class="page-section hidden" hidden>
         <div class="page-head"><div><h1 class="page-title">Administrasi Pasien Pulang</h1><p class="page-subtitle">Tracking, verifikasi dan persetujuan bertahap.</p></div><button id="reloadDischarges" class="secondary smallbtn">Muat ulang</button></div>
-        <div class="notice notice-red"><b>PROTOTIPE — hanya data fiktif.</b> Gunakan kode TEST-001 dan unit fiktif. Jangan masukkan nama asli, nomor rekam medis, diagnosis, resep, alamat, NIK, atau data pasien. Persetujuan ini bukan izin klinis kepulangan pasien.</div>
-        <div id="dischargeGuide" class="notice notice-blue" role="status">Memuat petunjuk sesuai role...</div><div id="dischargeCreate" class="card hidden" hidden><h3>Input pengajuan baru (Perawat)</h3><form id="dischargeForm" class="formgrid"><label>Kode pasien fiktif<input name="patientCode" placeholder="TEST-001" pattern="TEST-[A-Z0-9\-]{1,35}" maxlength="40" required></label><label>Unit fiktif<input name="unit" placeholder="ICU-UJI" maxlength="60" required></label><label class="full">Dokter tujuan<select name="doctor" id="dischargeDoctor" required><option value="">Pilih dokter aktif</option></select></label><div class="full"><p id="doctorAvailability" class="inline-note"></p><button id="saveDischargeButton" type="submit">Simpan draft</button> <button id="resetDischargeDraft" type="button" class="secondary">Reset formulir</button></div></form></div>
+        <div class="notice notice-blue"><b>Informasi privasi:</b> Masukkan nama pasien atau kode pasien sesuai kewenangan dan kebijakan privasi rumah sakit. Batasi informasi pada identitas yang diperlukan; jangan mencantumkan diagnosis, resep, alamat, NIK, atau rincian klinis pada kolom identitas. Persetujuan administrasi bukan izin klinis kepulangan pasien.</div>
+        <div id="dischargeGuide" class="notice notice-blue">Alur administrasi pasien pulang mengikuti kewenangan Perawat, Dokter, dan Administrator.</div><div id="dischargeCreate" class="card hidden" hidden><h3>Input pengajuan baru (Perawat)</h3><form id="dischargeForm" class="formgrid"><label>Nama Pasien / Kode Pasien<input name="patientIdentifier" placeholder="Masukkan nama pasien atau kode pasien" maxlength="100" autocomplete="off" required></label><label>Unit<input name="unit" placeholder="ICU" maxlength="60" required></label><label class="full">Dokter tujuan<select name="doctor" id="dischargeDoctor" required><option value="">Pilih dokter aktif</option></select></label><p id="doctorAvailability" class="status-help full" aria-live="polite"></p><p class="status-help full">Masukkan hanya identitas yang diperlukan. Jangan mencantumkan diagnosis, resep, NIK, alamat, atau rincian klinis.</p><div class="actions full"><button id="saveDischargeButton" type="submit">Simpan draft</button><button id="resetDischargeDraft" type="button" class="secondary">Reset formulir</button></div></form></div>
         <div class="stats"><div class="stat"><span class="stat-label">Pengajuan terlihat</span><strong id="dischargeTotal">—</strong></div><div class="stat"><span class="stat-label">Dalam proses</span><strong id="dischargeOpen">—</strong></div><div class="stat"><span class="stat-label">Perlu tindakan Anda</span><strong id="dischargeAction">—</strong></div><div class="stat"><span class="stat-label">Selesai</span><strong id="dischargeDone">—</strong></div></div>
-        <div class="card"><h3>Daftar pengajuan</h3><div class="toolbar"><input id="dischargeSearch" placeholder="Cari kode atau ID proses"><select id="dischargeStatus"><option value="">Semua status</option><option>Draft</option><option>Menunggu Dokter</option><option>Disetujui Dokter</option><option>Menunggu Admin</option><option>Disetujui Admin</option><option>Dikembalikan</option><option>Selesai</option></select></div><div id="dischargeList" class="medgrid"></div></div>
+        <div class="card"><h3>Daftar pengajuan</h3><div class="toolbar"><input id="dischargeSearch" placeholder="Cari nama/kode pasien atau ID proses"><select id="dischargeStatus"><option value="">Semua status</option><option>Draft</option><option>Menunggu Dokter</option><option>Disetujui Dokter</option><option>Menunggu Admin</option><option>Disetujui Admin</option><option>Dikembalikan</option><option>Selesai</option></select></div><div id="dischargeList" class="medgrid"></div></div>
       </section>
       <section id="page-accounts" class="page-section hidden" hidden>
         <h1 class="page-title">Pengelolaan Akun</h1><p class="page-subtitle">Buat akun staf, pantau verifikasi, dan atur status pengguna.</p><div class="notice notice-blue">Akun undangan menerima OTP. Verifikasi email wajib sebelum aktivasi.</div>
         <div class="card"><h3>Buat akun staf</h3><form id="accountForm" class="formgrid"><label>Nama lengkap<input name="name" required maxlength="100"></label><label>Gmail<input name="email" type="email" required></label><label>Role<select name="role"><option value="nurse">Perawat</option><option value="doctor">Dokter</option></select></label><div><label for="accountPassword">Password sementara</label><div class="field-wrap"><input id="accountPassword" name="password" type="password" minlength="10" maxlength="256" required autocomplete="new-password"><button class="toggle-password" type="button" data-target="accountPassword">Lihat</button></div><p class="inline-note">Minimal 10 karakter, huruf besar, kecil, dan angka.</p></div><div class="full"><button id="createAccountButton" type="submit">Buat akun dan kirim OTP</button></div></form></div>
-        <div class="card"><div class="page-head"><h3>Daftar pengguna</h3><p class="inline-note">Aktif saja tidak cukup: Gmail harus terverifikasi. Akun lama dengan domain .local tetap disimpan, tetapi tidak dapat login melalui aturan Gmail. Periksa identitas staf sebelum mengaktifkan akun.</p><button id="reloadUsers" class="secondary smallbtn">Muat ulang</button></div><div id="accountList" class="tablewrap"></div></div>
+        <div class="card"><div class="page-head"><h3>Daftar pengguna</h3><button id="reloadUsers" class="secondary smallbtn">Muat ulang</button></div><div id="accountList" class="tablewrap"></div></div>
       </section>
       <section id="page-activity" class="page-section hidden" hidden>
         <h1 class="page-title">Riwayat Aktivitas</h1><p class="page-subtitle">Catatan login dan tindakan pengguna.</p><div class="card"><div class="toolbar"><input id="activitySearch" placeholder="Cari email atau aktivitas..."><button class="secondary smallbtn" id="reloadActivity">Muat ulang</button></div><div id="activityList" class="tablewrap"></div></div>
@@ -120,6 +118,6 @@
 <div id="modalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden><div class="modal"><div class="modal-head"><h3 id="modalTitle">Formulir</h3><button class="icon-btn" type="button" id="closeModalButton" aria-label="Tutup">✕</button></div><div id="modalBody"></div></div></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <section id="printArea" class="print-only" aria-label="Ringkasan cetak"></section>
-<script src="/app.js?v=EC-24-WEB-01" defer></script>
+<script src="/app.js" defer></script>
 </body>
 </html>
