@@ -1,7 +1,7 @@
 'use strict';
 
-/* EXTRAVA CARE — GitHub / Vercel | EC-25-FULL-REPLACE-02 */
-/* Frontend kompatibel dengan Apps Script EC-25-FULL-REPLACE-02. */
+/* EXTRAVA CARE — GitHub / Vercel | EC-26-MOBILE-SIMPLE-03 */
+/* Frontend kompatibel dengan Apps Script EC-26-MOBILE-SIMPLE-03. */
 
 // Sinkronkan atribut hidden bawaan HTML dengan class .hidden yang dipakai UI lama.
 const initialVisibilityNodes = Array.from(document.querySelectorAll('[hidden]'));
@@ -19,7 +19,7 @@ const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const formObject = f => Object.fromEntries(new FormData(f).entries());
 const validPassword = v => typeof v === 'string' && v.length >= 10 && v.length <= 256 && /[A-Z]/.test(v) && /[a-z]/.test(v) && /[0-9]/.test(v);
-const roleLabel = r => ({ admin: 'Administrator', nurse: 'Perawat', doctor: 'Dokter' })[r] || '—';
+const roleLabel = r => ({ admin: 'Administrator', nurse: 'Perawat', doctor: 'Dokter', pharmacy: 'Farmasi' })[r] || '—';
 const initials = n => String(n || 'U').trim().split(/\s+/).slice(0, 2).map(x => x[0] || '').join('').toUpperCase();
 
 function storedToken() {
@@ -53,7 +53,7 @@ let dischargeRequestId = '';
 let usersSeq = 0;
 let activitySeq = 0;
 let dischargeSeq = 0;
-let calcRevision = 0;
+let medCalcRevision = 0;
 
 const isAdmin = () => currentUser?.role === 'admin';
 const allowed = () => !!currentUser && !currentUser.mustChangePassword;
@@ -81,13 +81,37 @@ function isSessionExpiredError(e) {
   return /Sesi (?:berakhir|tidak valid)|akun tidak aktif|silakan login kembali/i.test(errorMessage(e));
 }
 
-// Semua permintaan web menuju endpoint Vercel. Secret Apps Script hanya berada di server Vercel.
+// Satu frontend mendukung dua jalur backend:
+// 1) GitHub/Vercel -> /api/bridge (secret tetap di server Vercel).
+// 2) Google Apps Script HtmlService -> google.script.run.rpc(action,args).
+function isAppsScriptRuntime_() {
+  return typeof google !== 'undefined' && !!google.script && !!google.script.run;
+}
+function callAppsScript_(action, args) {
+  return new Promise((resolve, reject) => {
+    try {
+      google.script.run
+        .withSuccessHandler(resolve)
+        .withFailureHandler(error => reject(new Error(error && error.message ? error.message : 'Permintaan Google Apps Script gagal.')))
+        .rpc(action, args);
+    } catch (error) {
+      reject(error);
+    }
+  });
+}
 async function callGs(action, args) {
   if (!Array.isArray(args)) throw Error('Parameter tidak valid.');
   const start = epoch;
-  const controller = new AbortController();
+  let controller = null;
   let timeout;
   try {
+    if (isAppsScriptRuntime_()) {
+      const data = await callAppsScript_(action, args);
+      if (start !== epoch) throw Error('Permintaan dibatalkan karena sesi berubah.');
+      return data;
+    }
+
+    controller = new AbortController();
     timeout = setTimeout(() => controller.abort(), 25000);
     const response = await fetch(API_ENDPOINT, {
       method: 'POST',
@@ -109,11 +133,11 @@ async function callGs(action, args) {
     return payload.data;
   } catch (err) {
     if (start !== epoch) throw Error('Permintaan dibatalkan karena sesi berubah.');
-    if (controller.signal.aborted) throw Error('Respons melebihi 25 detik. Operasi server mungkin masih berjalan; periksa hasil sebelum mengulang.');
+    if (controller && controller.signal.aborted) throw Error('Respons melebihi 25 detik. Operasi server mungkin masih berjalan; periksa hasil sebelum mengulang.');
     if (currentUser && isSessionExpiredError(err)) clearSession();
     throw err;
   } finally {
-    clearTimeout(timeout);
+    if (timeout) clearTimeout(timeout);
   }
 }
 function reportError(err) {
@@ -166,12 +190,13 @@ function clearSession() {
   discharges = [];
   activePage = '';
   dischargeRequestId = '';
+  medCalcRevision++;
   setProfileMenu(false);
   closeModal();
   clearPrint();
 
   [
-    'medicineList', 'accountList', 'activityList', 'dischargeList', 'calcResult',
+    'medicineList', 'accountList', 'activityList', 'dischargeList', 'medCalcResult',
     'userName', 'userEmail', 'userRole', 'dashboardUser', 'dashboardEmail', 'dashboardRole',
     'medicineCount', 'dischargeDoctor'
   ].forEach(id => { const el = $(id); if (el) el.replaceChildren(); });
@@ -197,7 +222,12 @@ function clearSession() {
 
   $('restoreButton').classList.add('hidden');
   $('dischargeCreate').classList.add('hidden');
-  $('calcResult').classList.add('hidden');
+  $('medCalcResult').classList.add('hidden');
+  $('medCalcSafetyConfirm').checked = false;
+  $('medCalcMedicine').value = '';
+  $('medCalcForm').classList.add('hidden');
+  $('medCalcFields').replaceChildren();
+  $('medCalcMedicineStatus').textContent = 'Pilih obat untuk menampilkan formulir perhitungan.';
   $('userAvatar').textContent = 'U';
   $('dashboardAvatar').textContent = 'U';
   $('medicineSearch').value = '';
@@ -205,8 +235,6 @@ function clearSession() {
   $('activitySearch').value = '';
   $('dischargeSearch').value = '';
   $('dischargeStatus').value = '';
-  $('calcMode').value = 'pump_rate';
-  renderCalc();
   showLogin();
 }
 function setIdentity() {
@@ -266,6 +294,7 @@ function applyAppData(data) {
   $('totalPending').textContent = data.totalPending ?? 0;
   $('totalMedicines').textContent = data.totalAccessible ?? medicines.length;
   renderMedicines();
+  renderMedicationCalculator();
 }
 async function loadData() {
   const seq = ++loadSeq;
@@ -278,6 +307,7 @@ async function loadData() {
   }
 }
 function showPage(page) {
+  if (page === 'calculator') page = 'medicines';
   if (!currentUser) return;
   if (!allowed() && page !== 'password') {
     toast('Ganti password sementara terlebih dahulu.');
@@ -538,14 +568,6 @@ $('medicineSearch').oninput = renderMedicines;
 $('medicineStatus').onchange = renderMedicines;
 $('reloadDashboard').onclick = () => clickBusy($('reloadDashboard'), loadData);
 $('reloadMedicines').onclick = () => clickBusy($('reloadMedicines'), loadData);
-$('medicineForm').onsubmit = event => submitForm(event, async (data, form) => {
-  if (!isAdmin() || !allowed()) return;
-  if (Object.values(data).some(value => !String(value).trim())) throw Error('Lengkapi seluruh kolom obat.');
-  const result = await callGs('addMedicine', [token, data]);
-  form.reset();
-  toast(result.message);
-  await loadData();
-}, 'Menyimpan...');
 function openMedicineModal(id) {
   if (!isAdmin() || !allowed()) return;
   const medicine = medicines.find(item => String(item.id) === id);
@@ -576,15 +598,22 @@ function openVerifyModal(id, status) {
     toast('Lengkapi informasi obat dahulu.');
     return;
   }
-  showModal(status === 'Terverifikasi' ? 'Catatan pemeriksaan verifikasi' : 'Alasan penolakan obat', `<form id="verifyMedicineForm">
+  showModal(status === 'Terverifikasi' ? 'Pemeriksaan dan verifikasi obat' : 'Alasan penolakan obat', `<form id="verifyMedicineForm">
     <p>Obat: <b>${esc(medicine.name)}</b> (${esc(medicine.id)})</p>
-    ${status === 'Terverifikasi' ? '<div class="notice">Verifikasi hanya jika Anda ditugaskan dan berwenang memeriksa informasi obat berdasarkan sumber resmi. Kelengkapan kolom saja tidak membuktikan kebenaran klinis.</div><label><input style="width:auto" type="checkbox" required> Saya telah memeriksa sumber dan memiliki kewenangan verifikasi.</label>' : ''}
-    <label>Catatan pemeriksaan (minimal 5 karakter)<textarea name="note" rows="4" minlength="5" maxlength="1500" required></textarea></label>
+    ${status === 'Terverifikasi' ? `
+      <div class="notice notice-blue">Verifikasi ini hanya boleh dicatat setelah dokter/apoteker yang berwenang memeriksa data terhadap label produk, formularium, dan SOP rumah sakit. Administrator mencatat hasil pemeriksaan; kelengkapan kolom saja tidak membuktikan kebenaran klinis.</div>
+      <label>Nama dokter/apoteker pemeriksa<input name="reviewer" maxlength="120" required placeholder="Nama petugas klinis yang memeriksa"></label>
+      <label>Referensi resmi<input name="reference" maxlength="300" required placeholder="Nama SOP, formularium, atau label produk"></label>
+      <label><input style="width:auto" type="checkbox" required> Saya mencatat verifikasi berdasarkan pemeriksaan petugas klinis yang berwenang.</label>` : ''}
+    <label>${status === 'Terverifikasi' ? 'Catatan pemeriksaan' : 'Alasan penolakan'}<textarea name="note" rows="4" minlength="5" maxlength="900" required></textarea></label>
     <div class="actions"><button type="submit" class="${status === 'Terverifikasi' ? 'success' : 'danger'}">Konfirmasi</button><button id="cancelModalButton" type="button" class="secondary">Batal</button></div>
   </form>`);
   $('cancelModalButton').onclick = closeModal;
   $('verifyMedicineForm').onsubmit = event => submitForm(event, async data => {
-    const result = await callGs('verifyMedicine', [token, id, status, data.note]);
+    const note = status === 'Terverifikasi'
+      ? `Pemeriksa: ${String(data.reviewer || '').trim()} | Referensi: ${String(data.reference || '').trim()} | Catatan: ${String(data.note || '').trim()}`
+      : data.note;
+    const result = await callGs('verifyMedicine', [token, id, status, note]);
     closeModal();
     toast(result.message);
     await loadData();
@@ -668,87 +697,328 @@ function renderActivity() {
 $('activitySearch').oninput = renderActivity;
 $('reloadActivity').onclick = () => clickBusy($('reloadActivity'), loadActivity);
 
-/* KALKULATOR — empat mode aritmetika; bukan rekomendasi klinis. */
-function calculateArithmetic_(mode, values) {
-  values = values || {};
-  const n = key => typeof values[key] === 'number' || (typeof values[key] === 'string' && values[key].trim() !== '') ? Number(values[key]) : NaN;
-  const valid = (number, max) => Number.isFinite(number) && number >= 0.00000001 && number <= max;
-  let result;
-  if (mode === 'pump_rate') {
-    const volume = n('volumeMl'), hours = n('durationHours');
-    if (!valid(volume, 1000000) || !valid(hours, 10000)) throw Error('Volume atau durasi tidak valid.');
-    result = { mode, volumeMl: volume, durationHours: hours, mlPerHour: volume / hours, formula: 'Volume (mL) ÷ durasi (jam)', substitution: volume + ' ÷ ' + hours };
-  } else if (mode === 'drops_per_minute') {
-    const volume = n('volumeMl'), hours = n('durationHours'), factor = n('dropFactor');
-    if (!valid(volume, 1000000) || !valid(hours, 10000) || !Number.isInteger(factor) || factor < 1 || factor > 200) throw Error('Volume, durasi atau faktor tetes tidak valid. Faktor tetes harus bilangan bulat sesuai label alat.');
-    const exact = volume * factor / (hours * 60);
-    result = { mode, volumeMl: volume, durationHours: hours, dropFactor: factor, dropsPerMinute: exact, formula: '(Volume × faktor tetes) ÷ (durasi jam × 60)', substitution: '(' + volume + ' × ' + factor + ') ÷ (' + hours + ' × 60)', lowDropRate: exact < 1 };
-  } else if (mode === 'duration') {
-    const volume = n('volumeMl'), rate = n('rateMlHour');
-    if (!valid(volume, 1000000) || !valid(rate, 100000)) throw Error('Volume atau laju tidak valid.');
-    result = { mode, volumeMl: volume, rateMlHour: rate, durationHours: volume / rate, formula: 'Volume (mL) ÷ laju (mL/jam)', substitution: volume + ' ÷ ' + rate };
-  } else if (mode === 'unit_conversion') {
-    const value = n('value'), from = String(values.from || ''), to = String(values.to || '');
-    const factors = { mL: 1, L: 1000, mcg: 0.001, mg: 1, g: 1000 };
-    const groups = [['mL', 'L'], ['mcg', 'mg', 'g']];
-    if (!Number.isFinite(value) || value < 0 || value > 1e12 || !groups.some(group => group.includes(from) && group.includes(to))) throw Error('Nilai atau pasangan satuan tidak valid. Massa tidak dapat dikonversi langsung ke volume.');
-    result = { mode, value, from, to, convertedValue: value * factors[from] / factors[to], formula: 'Nilai × faktor asal ÷ faktor tujuan (satuan sejenis)', substitution: value + ' × ' + factors[from] + ' ÷ ' + factors[to] };
-  } else throw Error('Jenis perhitungan tidak dikenal.');
-  if (Object.values(result).some(value => typeof value === 'number' && !Number.isFinite(value))) throw Error('Hasil di luar batas angka.');
-  result.success = true;
-  result.warning = 'Aritmetika saja, bukan rekomendasi dosis atau pengaturan alat. Verifikasi instruksi klinis dan SOP. Tampilan menggunakan angka signifikan; hasil kecil tidak dibulatkan menjadi nol.';
-  return result;
+/* KALKULATOR OBAT ICU — formulir khusus per obat, aritmetika berbasis input klinis. */
+/* Pemetaan 10 item katalog. Sembilan template menghitung aritmetika input; OB003 tetap terkunci karena identitas 'Miloz' belum dipastikan. */
+const MED_CALC_CONFIG = {
+  OB001: { name: 'Nicardipine', type: 'weight_rate', label: 'Dosis berbasis berat badan (mikro/nano per kg/menit)' },
+  OB002: { name: 'Norepinephrine', type: 'weight_rate', label: 'Dosis berbasis berat badan (mikro/nano per kg/menit)' },
+  OB003: { name: 'Miloz', type: 'locked', label: 'Identitas zat aktif perlu dikonfirmasi' },
+  OB004: { name: 'Morphine', type: 'dose_rate', label: 'Dosis per jam' },
+  OB005: { name: 'Amiodarone', type: 'rate_duration', label: 'Dosis per menit dan durasi' },
+  OB006: { name: 'Epinephrine', type: 'weight_rate', label: 'Dosis berbasis berat badan (mikro/nano per kg/menit)' },
+  OB007: { name: 'Phenytoin', type: 'total_dose_minutes', label: 'Dosis total dan waktu pemberian' },
+  OB008: { name: 'Phenobarbital', type: 'total_dose_minutes', label: 'Dosis total dan waktu pemberian' },
+  OB009: { name: 'Heparin', type: 'heparin_units', label: 'Unit berbasis berat badan dan durasi' },
+  OB010: { name: 'Furosemide', type: 'total_dose_hours', label: 'Dosis total dan durasi infus' }
+};
+
+function positiveField_(values, key, label, max) {
+  const raw = values[key];
+  const value = raw === '' || raw == null ? NaN : Number(raw);
+  if (!Number.isFinite(value) || value <= 0 || value > max) throw Error(label + ' harus lebih dari 0 dan tidak melebihi ' + max + '.');
+  return value;
 }
-function numberField(name, label, max, min = '0.00000001', step = 'any') {
-  return `<label>${esc(label)}<input name="${name}" type="number" step="${step}" min="${min}" ${max ? 'max="' + max + '"' : ''} required></label>`;
+function safeDiluent_(finalVolume, drugVolume) {
+  if (drugVolume > finalVolume + 1e-9) throw Error('Volume obat yang ditarik melebihi volume akhir. Periksa dosis, kekuatan sediaan, dan volume akhir.');
+  return Math.max(0, finalVolume - drugVolume);
+}
+function calculateMedicationArithmetic_(medicineId, values) {
+  const config = MED_CALC_CONFIG[String(medicineId)];
+  if (!config) throw Error('Template perhitungan obat tidak tersedia.');
+  if (config.type === 'locked') throw Error('Kalkulator belum tersedia: identitas zat aktif Miloz harus dikonfirmasi terlebih dahulu.');
+  const steps = [];
+  let result = { success: true, medicineId: String(medicineId), medicineName: config.name, formulaType: config.type };
+  if (config.type === 'weight_rate') {
+    const doseInput = positiveField_(values, 'doseMcgKgMin', 'Dosis sesuai instruksi', 100000000);
+    const doseScale = String(values.doseScale || 'mcg');
+    if (!['mcg', 'ng'].includes(doseScale)) throw Error('Pilih satuan dosis mikro atau nano.');
+    const dose = doseScale === 'ng' ? doseInput / 1000 : doseInput;
+    const weight = positiveField_(values, 'weightKg', 'Berat badan (kg)', 500);
+    const ampMg = positiveField_(values, 'ampouleDrugMg', 'Total kandungan sediaan (mg)', 1000000);
+    const ampMl = positiveField_(values, 'ampouleVolumeMl', 'Total volume sediaan (mL)', 10000);
+    const ampCount = positiveField_(values, 'ampouleCount', 'Jumlah ampul', 1000);
+    if (!Number.isInteger(ampCount)) throw Error('Jumlah ampul harus bilangan bulat.');
+    const finalVolume = positiveField_(values, 'finalVolumeMl', 'Volume akhir (mL)', 100000);
+    const totalDrugMg = ampMg * ampCount;
+    const drawVolume = ampMl * ampCount;
+    const diluent = safeDiluent_(finalVolume, drawVolume);
+    const concentration = totalDrugMg * 1000 / finalVolume;
+    const hourlyNeed = dose * weight * 60;
+    const rate = hourlyNeed / concentration;
+    result = Object.assign(result, { totalDrugMg, drawVolumeMl: drawVolume, diluentVolumeMl: diluent, mlPerHour: rate, concentration, concentrationUnit: 'mcg/mL', dosePerHour: hourlyNeed, dosePerHourUnit: 'mcg/jam', finalVolumeMl: finalVolume });
+    steps.push({ label: 'Total kandungan sediaan', formula: 'Jumlah total obat pada ampul/vial yang digunakan', value: `${formatCalcNumber(totalDrugMg)} mg` });
+    steps.push({ label: 'Total volume sediaan', formula: 'Volume total larutan obat yang digunakan', value: `${formatCalcNumber(drawVolume)} mL` });
+    steps.push({ label: 'Volume pengencer', formula: 'Volume akhir − total volume obat', value: `${formatCalcNumber(finalVolume)} − ${formatCalcNumber(drawVolume)} = ${formatCalcNumber(diluent)} mL` });
+    steps.push({ label: 'Konsentrasi akhir', formula: '(Total obat (mg) × 1.000) ÷ volume akhir (mL)', value: `(${formatCalcNumber(totalDrugMg)} × 1.000) ÷ ${formatCalcNumber(finalVolume)} = ${formatCalcNumber(concentration)} mcg/mL` });
+    if (doseScale === 'ng') steps.push({ label: 'Konversi satuan dosis', formula: 'Dosis (ng/kg/menit) ÷ 1.000', value: `${formatCalcNumber(doseInput)} ÷ 1.000 = ${formatCalcNumber(dose)} mcg/kg/menit` });
+    steps.push({ label: 'Kebutuhan obat per jam', formula: 'Dosis (mcg/kg/menit) × BB (kg) × 60', value: `${formatCalcNumber(dose)} × ${formatCalcNumber(weight)} × 60 = ${formatCalcNumber(hourlyNeed)} mcg/jam` });
+    steps.push({ label: 'Kecepatan pompa', formula: 'Kebutuhan per jam ÷ konsentrasi akhir', value: `${formatCalcNumber(hourlyNeed)} ÷ ${formatCalcNumber(concentration)} = ${formatCalcNumber(rate)} mL/jam` });
+    result.formula = 'mL/jam = (dosis × berat badan × 60) ÷ konsentrasi akhir';
+  } else if (config.type === 'dose_rate') {
+    const dose = positiveField_(values, 'dosePerHour', 'Dosis per jam', 1000000);
+    const unit = String(values.doseUnit || '');
+    if (!['mg/jam', 'mcg/jam'].includes(unit)) throw Error('Pilih satuan dosis per jam yang benar.');
+    const doseMgHour = unit === 'mcg/jam' ? dose / 1000 : dose;
+    const ampMg = positiveField_(values, 'ampouleDrugMg', 'Total kandungan sediaan (mg)', 1000000);
+    const ampMl = positiveField_(values, 'ampouleVolumeMl', 'Total volume sediaan (mL)', 10000);
+    const ampCount = positiveField_(values, 'ampouleCount', 'Jumlah ampul', 1000);
+    if (!Number.isInteger(ampCount)) throw Error('Jumlah ampul harus bilangan bulat.');
+    const finalVolume = positiveField_(values, 'finalVolumeMl', 'Volume akhir (mL)', 100000);
+    const totalDrugMg = ampMg * ampCount;
+    const drawVolume = ampMl * ampCount;
+    const diluent = safeDiluent_(finalVolume, drawVolume);
+    const concentration = totalDrugMg / finalVolume;
+    const rate = doseMgHour / concentration;
+    result = Object.assign(result, { totalDrugMg, drawVolumeMl: drawVolume, diluentVolumeMl: diluent, mlPerHour: rate, concentration, concentrationUnit: 'mg/mL', finalVolumeMl: finalVolume });
+    steps.push({ label: 'Konversi dosis', formula: unit === 'mcg/jam' ? 'Dosis (mcg/jam) ÷ 1.000' : 'Dosis sudah dalam mg/jam', value: `${formatCalcNumber(doseMgHour)} mg/jam` });
+    steps.push({ label: 'Total kandungan sediaan', formula: 'Jumlah total obat pada ampul/vial yang digunakan', value: `${formatCalcNumber(totalDrugMg)} mg` });
+    steps.push({ label: 'Total volume sediaan', formula: 'Volume total larutan obat yang digunakan', value: `${formatCalcNumber(drawVolume)} mL` });
+    steps.push({ label: 'Volume pengencer', formula: 'Volume akhir − total volume obat', value: `${formatCalcNumber(finalVolume)} − ${formatCalcNumber(drawVolume)} = ${formatCalcNumber(diluent)} mL` });
+    steps.push({ label: 'Konsentrasi akhir', formula: 'Total obat (mg) ÷ volume akhir (mL)', value: `${formatCalcNumber(totalDrugMg)} ÷ ${formatCalcNumber(finalVolume)} = ${formatCalcNumber(concentration)} mg/mL` });
+    steps.push({ label: 'Kecepatan pompa', formula: 'Dosis (mg/jam) ÷ konsentrasi (mg/mL)', value: `${formatCalcNumber(doseMgHour)} ÷ ${formatCalcNumber(concentration)} = ${formatCalcNumber(rate)} mL/jam` });
+    result.formula = 'mL/jam = dosis (mg/jam) ÷ konsentrasi (mg/mL)';
+  } else if (config.type === 'rate_duration') {
+    const doseMgMin = positiveField_(values, 'doseMgMin', 'Dosis (mg/menit)', 100000);
+    const duration = positiveField_(values, 'durationHours', 'Durasi (jam)', 10000);
+    const ampMg = positiveField_(values, 'ampouleDrugMg', 'Total kandungan sediaan (mg)', 1000000);
+    const ampMl = positiveField_(values, 'ampouleVolumeMl', 'Total volume sediaan (mL)', 10000);
+    const finalVolume = positiveField_(values, 'finalVolumeMl', 'Volume akhir (mL)', 100000);
+    const totalDose = doseMgMin * 60 * duration;
+    const stockConc = ampMg / ampMl;
+    const draw = totalDose / stockConc;
+    const diluent = safeDiluent_(finalVolume, draw);
+    const rate = finalVolume / duration;
+    result = Object.assign(result, { totalDoseMg: totalDose, drawVolumeMl: draw, diluentVolumeMl: diluent, mlPerHour: rate, finalVolumeMl: finalVolume });
+    steps.push({ label: 'Total dosis selama infus', formula: 'Dosis (mg/menit) × 60 × durasi (jam)', value: `${formatCalcNumber(doseMgMin)} × 60 × ${formatCalcNumber(duration)} = ${formatCalcNumber(totalDose)} mg` });
+    steps.push({ label: 'Konsentrasi sediaan', formula: 'Total kandungan sediaan (mg) ÷ total volume sediaan (mL)', value: `${formatCalcNumber(ampMg)} ÷ ${formatCalcNumber(ampMl)} = ${formatCalcNumber(stockConc)} mg/mL` });
+    steps.push({ label: 'Volume obat yang dibutuhkan', formula: 'Total dosis (mg) ÷ konsentrasi sediaan (mg/mL)', value: `${formatCalcNumber(totalDose)} ÷ ${formatCalcNumber(stockConc)} = ${formatCalcNumber(draw)} mL` });
+    steps.push({ label: 'Volume pengencer', formula: 'Volume akhir − volume obat', value: `${formatCalcNumber(finalVolume)} − ${formatCalcNumber(draw)} = ${formatCalcNumber(diluent)} mL` });
+    steps.push({ label: 'Kecepatan pompa', formula: 'Volume akhir (mL) ÷ durasi (jam)', value: `${formatCalcNumber(finalVolume)} ÷ ${formatCalcNumber(duration)} = ${formatCalcNumber(rate)} mL/jam` });
+    result.formula = 'Total dosis = dosis per menit × 60 × durasi; mL/jam = volume akhir ÷ durasi';
+  } else if (config.type === 'total_dose_minutes' || config.type === 'total_dose_hours') {
+    const totalDose = positiveField_(values, 'totalDoseMg', 'Dosis total (mg)', 1000000);
+    const ampMg = positiveField_(values, 'ampouleDrugMg', 'Total kandungan sediaan (mg)', 1000000);
+    const ampMl = positiveField_(values, 'ampouleVolumeMl', 'Total volume sediaan (mL)', 10000);
+    const finalVolume = positiveField_(values, 'finalVolumeMl', 'Volume akhir (mL)', 100000);
+    const duration = config.type === 'total_dose_minutes'
+      ? positiveField_(values, 'durationMinutes', 'Durasi (menit)', 100000)
+      : positiveField_(values, 'durationHours', 'Durasi (jam)', 10000);
+    const durationHours = config.type === 'total_dose_minutes' ? duration / 60 : duration;
+    const stockConc = ampMg / ampMl;
+    const draw = totalDose / stockConc;
+    const diluent = safeDiluent_(finalVolume, draw);
+    const rate = finalVolume / durationHours;
+    result = Object.assign(result, { drawVolumeMl: draw, diluentVolumeMl: diluent, mlPerHour: rate, finalVolumeMl: finalVolume, durationHours });
+    steps.push({ label: 'Konsentrasi sediaan', formula: 'Total kandungan sediaan (mg) ÷ total volume sediaan (mL)', value: `${formatCalcNumber(ampMg)} ÷ ${formatCalcNumber(ampMl)} = ${formatCalcNumber(stockConc)} mg/mL` });
+    steps.push({ label: 'Volume obat yang dibutuhkan', formula: 'Dosis total (mg) ÷ konsentrasi sediaan (mg/mL)', value: `${formatCalcNumber(totalDose)} ÷ ${formatCalcNumber(stockConc)} = ${formatCalcNumber(draw)} mL` });
+    steps.push({ label: 'Volume pengencer', formula: 'Volume akhir − volume obat', value: `${formatCalcNumber(finalVolume)} − ${formatCalcNumber(draw)} = ${formatCalcNumber(diluent)} mL` });
+    steps.push({ label: 'Konversi durasi', formula: config.type === 'total_dose_minutes' ? 'Durasi (menit) ÷ 60' : 'Durasi sudah dalam jam', value: `${formatCalcNumber(duration)} ${config.type === 'total_dose_minutes' ? 'menit' : 'jam'} = ${formatCalcNumber(durationHours)} jam` });
+    steps.push({ label: 'Kecepatan pompa', formula: 'Volume akhir (mL) ÷ durasi (jam)', value: `${formatCalcNumber(finalVolume)} ÷ ${formatCalcNumber(durationHours)} = ${formatCalcNumber(rate)} mL/jam` });
+    result.formula = 'Volume obat = dosis total ÷ konsentrasi sediaan; mL/jam = volume akhir ÷ durasi';
+  } else if (config.type === 'heparin_units') {
+    const basis = String(values.doseBasis || '');
+    const duration = positiveField_(values, 'durationHours', 'Durasi (jam)', 10000);
+    let totalUnits = 0, unitFormula = '', unitValue = '';
+    if (basis === 'total_units') {
+      totalUnits = positiveField_(values, 'totalDoseUnits', 'Total unit sesuai instruksi', 1000000000);
+      unitFormula = 'Total unit sesuai instruksi'; unitValue = `${formatCalcNumber(totalUnits)} unit`;
+    } else if (basis === 'per_kg_total' || basis === 'per_kg_hour') {
+      const dose = positiveField_(values, 'doseUnitsPerKg', 'Dosis (unit/kg)', 100000000);
+      const weight = positiveField_(values, 'weightKg', 'Berat badan (kg)', 500);
+      totalUnits = dose * weight * (basis === 'per_kg_hour' ? duration : 1);
+      unitFormula = basis === 'per_kg_hour' ? 'Dosis (unit/kg/jam) × BB (kg) × durasi (jam)' : 'Dosis total (unit/kg) × BB (kg)';
+      unitValue = basis === 'per_kg_hour' ? `${formatCalcNumber(dose)} × ${formatCalcNumber(weight)} × ${formatCalcNumber(duration)} = ${formatCalcNumber(totalUnits)} unit` : `${formatCalcNumber(dose)} × ${formatCalcNumber(weight)} = ${formatCalcNumber(totalUnits)} unit`;
+    } else throw Error('Pilih dasar dosis Heparin yang sesuai dengan instruksi.');
+    const vialUnits = positiveField_(values, 'vialUnits', 'Kandungan heparin per vial (unit)', 1000000000);
+    const vialMl = positiveField_(values, 'vialVolumeMl', 'Volume per vial (mL)', 10000);
+    const finalVolume = positiveField_(values, 'finalVolumeMl', 'Volume akhir (mL)', 100000);
+    const stockConc = vialUnits / vialMl;
+    const draw = totalUnits / stockConc;
+    const diluent = safeDiluent_(finalVolume, draw);
+    const rate = finalVolume / duration;
+    result = Object.assign(result, { totalUnits, drawVolumeMl: draw, diluentVolumeMl: diluent, mlPerHour: rate, finalVolumeMl: finalVolume });
+    steps.push({ label: 'Total unit yang dimasukkan', formula: unitFormula, value: unitValue });
+    steps.push({ label: 'Konsentrasi sediaan', formula: 'Kandungan vial (unit) ÷ volume vial (mL)', value: `${formatCalcNumber(vialUnits)} ÷ ${formatCalcNumber(vialMl)} = ${formatCalcNumber(stockConc)} unit/mL` });
+    steps.push({ label: 'Volume obat yang dibutuhkan', formula: 'Total unit ÷ konsentrasi (unit/mL)', value: `${formatCalcNumber(totalUnits)} ÷ ${formatCalcNumber(stockConc)} = ${formatCalcNumber(draw)} mL` });
+    steps.push({ label: 'Volume pengencer', formula: 'Volume akhir − volume obat', value: `${formatCalcNumber(finalVolume)} − ${formatCalcNumber(draw)} = ${formatCalcNumber(diluent)} mL` });
+    steps.push({ label: 'Kecepatan pompa', formula: 'Volume akhir (mL) ÷ durasi (jam)', value: `${formatCalcNumber(finalVolume)} ÷ ${formatCalcNumber(duration)} = ${formatCalcNumber(rate)} mL/jam` });
+    result.formula = 'Total unit mengikuti dasar dosis yang dipilih; mL/jam = volume akhir ÷ durasi';
+  } else throw Error('Jenis perhitungan belum didukung.');
+  if (!Number.isFinite(result.mlPerHour) || result.mlPerHour <= 0) throw Error('Hasil perhitungan tidak valid.');
+  result.steps = steps;
+  result.warning = 'Hasil aritmetika berdasarkan input. Bukan rekomendasi dosis. Pastikan rumus, satuan, sediaan, kompatibilitas pelarut, batas konsentrasi, dan pengaturan alat telah disahkan serta diperiksa tenaga kesehatan berwenang.';
+  return result;
 }
 function formatCalcNumber(value) {
   return Number(value).toLocaleString('id-ID', { maximumSignificantDigits: 10, useGrouping: false });
 }
-function showCalcResult(result, confirmed) {
-  const mode = result.mode;
-  const output = mode === 'pump_rate' ? `${formatCalcNumber(result.mlPerHour)} mL/jam`
-    : mode === 'drops_per_minute' ? `${formatCalcNumber(result.dropsPerMinute)} tetes/menit`
-      : mode === 'duration' ? `${formatCalcNumber(result.durationHours)} jam`
-        : `${formatCalcNumber(result.convertedValue)} ${result.to}`;
-  const low = result.lowDropRate ? '<div class="notice">Hasil kurang dari 1 tetes/menit, bukan nol. Jangan gunakan angka ini untuk mengatur alat; verifikasi metode dan instruksi klinis.</div>' : '';
-  $('calcResult').innerHTML = `<b>${confirmed ? (result.auditWarning ? 'Hasil server — audit gagal dicatat' : 'Hasil server — dicatat ke audit') : 'Pratinjau aritmetika — belum dicatat'}</b><br><strong>${esc(output)}</strong><p><b>Rumus:</b> ${esc(result.formula)}<br><b>Substitusi:</b> ${esc(result.substitution)}</p>${low}<p class="inline-note">${esc(result.warning)}</p>`;
-  $('calcResult').classList.remove('hidden');
+function medicationField_(name, label, max, unit, hint) {
+  return `<label class="calc-field">${esc(label)}${unit ? ` <span class="medcalc-unit">(${esc(unit)})</span>` : ''}<input name="${esc(name)}" type="number" inputmode="decimal" min="0.00000001" max="${max}" step="any" required>${hint ? `<small>${esc(hint)}</small>` : ''}</label>`;
 }
-function previewCalculation() {
-  calcRevision++;
-  const box = $('calcResult');
-  const form = $('calcForm');
-  box.classList.add('hidden');
-  box.replaceChildren();
-  if (!form.checkValidity()) return;
-  try { showCalcResult(calculateArithmetic_($('calcMode').value, formObject(form)), false); }
-  catch (err) { box.textContent = errorMessage(err); box.classList.remove('hidden'); }
+function medicationSelect_(name, label, options) {
+  return `<label class="calc-field">${esc(label)}<select name="${esc(name)}" required><option value="">Pilih...</option>${options.map(x => `<option value="${esc(x.value)}">${esc(x.label)}</option>`).join('')}</select></label>`;
 }
-function renderCalc() {
-  const mode = $('calcMode').value;
-  const volume = numberField('volumeMl', 'Total volume (mL)', 1000000);
-  const hours = numberField('durationHours', 'Durasi (jam)', 10000);
-  const units = '<option>mL</option><option>L</option><option>mcg</option><option>mg</option><option>g</option>';
-  $('calcFields').innerHTML = mode === 'pump_rate' ? volume + hours
-    : mode === 'drops_per_minute' ? volume + hours + numberField('dropFactor', 'Faktor tetes sesuai label alat (tetes/mL)', 200, '1', '1')
-      : mode === 'duration' ? volume + numberField('rateMlHour', 'Laju (mL/jam)', 100000)
-        : numberField('value', 'Nilai', 1e12, '0') + `<label>Dari<select name="from">${units}</select></label><label>Ke<select name="to">${units}</select></label>`;
-  previewCalculation();
+function medicationDoseUnitSwitch_() {
+  return `<fieldset class="dose-unit-switch full"><legend>Satuan dosis input</legend>
+    <label class="unit-choice"><input type="radio" name="doseScale" value="mcg" checked><span>MIKRO <b>mcg</b></span></label>
+    <label class="unit-choice"><input type="radio" name="doseScale" value="ng"><span>NANO <b>ng</b></span></label>
+  </fieldset>`;
 }
-$('calcMode').onchange = renderCalc;
-$('calcForm').oninput = previewCalculation;
-$('calcForm').onchange = previewCalculation;
-$('calcForm').onsubmit = event => submitForm(event, async data => {
-  const mode = $('calcMode').value;
-  const revision = calcRevision;
-  const expected = calculateArithmetic_(mode, data);
-  const result = await callGs('calculateInfusion', [token, mode, data]);
-  if (revision !== calcRevision || $('calcMode').value !== mode) return;
-  const key = ({ pump_rate: 'mlPerHour', drops_per_minute: 'dropsPerMinute', duration: 'durationHours', unit_conversion: 'convertedValue' })[mode];
-  if (result?.mode !== mode || !Number.isFinite(result[key]) || Math.abs(result[key] - expected[key]) > Math.max(Number.MIN_VALUE, Math.abs(expected[key]) * 1e-12)) throw Error('Hasil server berbeda dari pratinjau. Periksa versi backend; jangan gunakan hasil.');
-  showCalcResult(result, true);
-}, 'Memeriksa...');
+function medicationStockFields_(unit = 'mg', name = 'obat') {
+  if (unit === 'unit') {
+    return medicationField_('vialUnits', 'Total unit seluruh vial', 1000000000, 'unit', `Jumlah total unit ${name} dari seluruh vial yang dipakai.`) +
+      medicationField_('vialVolumeMl', 'Total volume seluruh vial', 10000, 'mL', 'Jumlah volume larutan dari seluruh vial tersebut.');
+  }
+  return medicationField_('ampouleDrugMg', 'Kandungan total semua ampul/vial', 1000000, 'mg', 'Jumlah kandungan obat dari seluruh ampul/vial yang dipakai.') +
+    medicationField_('ampouleVolumeMl', 'Volume total semua ampul/vial', 10000, 'mL', 'Jumlah volume larutan dari seluruh ampul/vial tersebut.');
+}
+function medicationFinalVolumeField_() {
+  return medicationField_('finalVolumeMl', 'Volume akhir campuran', 100000, 'mL', 'Masukkan volume akhir di syringe setelah obat dan pengencer dicampur.');
+}
+function renderMedicationCalculator() {
+  const select = $('medCalcMedicine');
+  if (!select) return;
+  const previous = select.value;
+  const available = medicines.filter(m => MED_CALC_CONFIG[String(m.id)]);
+  select.innerHTML = '<option value="">Pilih obat ICU...</option>' + available.map(m => `<option value="${esc(m.id)}">${esc(m.name)}${m.status === 'Terverifikasi' ? '' : ' — perlu verifikasi'}</option>`).join('');
+  if (available.some(m => String(m.id) === previous)) select.value = previous;
+  const id = select.value;
+  const config = MED_CALC_CONFIG[id];
+  const form = $('medCalcForm'), fields = $('medCalcFields'), result = $('medCalcResult');
+  const submitButton = $('medCalcSubmit');
+  result.classList.add('hidden'); result.replaceChildren();
+  $('medCalcSafetyConfirm').checked = false;
+  if (!config) {
+    form.classList.add('hidden'); fields.replaceChildren(); form.dataset.medicineId = '';
+    if (submitButton) { submitButton.disabled = true; submitButton.textContent = 'Pilih obat'; }
+    $('medCalcMedicineStatus').textContent = available.length ? 'Pilih obat untuk membuka formulir perhitungan cepat.' : 'Daftar obat belum berhasil dimuat. Tekan Muat Ulang.';
+    return;
+  }
+  const med = available.find(m => String(m.id) === id);
+  const dbStatus = med?.status || 'Belum diketahui';
+  const verified = dbStatus === 'Terverifikasi';
+  $('medCalcMedicineStatus').innerHTML = `<div class="medcalc-status-row"><b>${esc(med?.name || config.name)}</b><span class="badge ${statusClass(dbStatus)}">${esc(dbStatus)}</span></div><small>${esc(config.label)} · ${verified ? 'Tetap cocokkan dengan instruksi dan SOP.' : 'Hanya pratinjau aritmetika sampai data dan rumus disahkan.'}</small>`;
+  if (submitButton) { submitButton.disabled = !verified; submitButton.textContent = verified ? 'Simpan hasil terverifikasi' : 'Menunggu verifikasi obat'; }
+  if (config.type === 'locked') {
+    if (submitButton) { submitButton.disabled = true; submitButton.textContent = 'Kalkulator belum tersedia'; }
+    form.classList.add('hidden');
+    fields.replaceChildren();
+    $('medCalcMedicineStatus').innerHTML += '<div class="notice notice-red" style="margin-top:10px"><b>Kalkulator belum tersedia.</b> Identitas zat aktif dan kekuatan sediaan “Miloz” harus dikonfirmasi dari kemasan/formularium rumah sakit terlebih dahulu. Jangan menebak bahwa nama ini adalah Midazolam.</div>';
+    form.dataset.medicineId = id;
+    return;
+  }
+  if (form.dataset.medicineId === id && fields.children.length) return;
+
+  const stock = medicationStockFields_('mg', config.name);
+  const finalVolume = medicationFinalVolumeField_();
+  let html = '';
+  if (config.type === 'weight_rate') {
+    html = medicationDoseUnitSwitch_() +
+      medicationField_('doseMcgKgMin', 'Dosis sesuai instruksi', 100000000, 'per kg/menit') +
+      medicationField_('weightKg', 'Berat badan', 500, 'kg') +
+      stock + finalVolume +
+      '<input type="hidden" name="ampouleCount" value="1">';
+  } else if (config.type === 'dose_rate') {
+    html = medicationField_('dosePerHour', 'Dosis sesuai instruksi', 1000000, 'nilai per jam') +
+      medicationSelect_('doseUnit', 'Satuan dosis', [{value:'mg/jam',label:'mg/jam'},{value:'mcg/jam',label:'mcg/jam'}]) +
+      stock + finalVolume +
+      '<input type="hidden" name="ampouleCount" value="1">';
+  } else if (config.type === 'rate_duration') {
+    html = medicationField_('doseMgMin', 'Dosis sesuai instruksi', 100000, 'mg/menit') +
+      medicationField_('durationHours', 'Durasi pemberian', 10000, 'jam') +
+      stock + finalVolume;
+  } else if (config.type === 'total_dose_minutes') {
+    html = medicationField_('totalDoseMg', 'Dosis total sesuai instruksi', 1000000, 'mg') +
+      stock + finalVolume +
+      medicationField_('durationMinutes', 'Durasi pemberian', 100000, 'menit');
+  } else if (config.type === 'total_dose_hours') {
+    html = medicationField_('totalDoseMg', 'Dosis total sesuai instruksi', 1000000, 'mg') +
+      stock + finalVolume +
+      medicationField_('durationHours', 'Durasi pemberian', 10000, 'jam');
+  } else if (config.type === 'heparin_units') {
+    html = medicationSelect_('doseBasis', 'Jenis instruksi dosis', [
+      {value:'total_units',label:'Total unit untuk seluruh infus'},
+      {value:'per_kg_total',label:'Unit/kg untuk total infus'},
+      {value:'per_kg_hour',label:'Unit/kg/jam'}
+    ]) +
+      '<div id="heparinDoseFields" class="full medcalc-fields"></div>' +
+      medicationField_('durationHours', 'Durasi infus', 10000, 'jam') +
+      medicationStockFields_('unit', 'Heparin') + finalVolume;
+  }
+  fields.innerHTML = html;
+  form.dataset.medicineId = id;
+  form.classList.remove('hidden');
+  form.reset();
+  if (config.type === 'heparin_units') {
+    const basisSelect = fields.querySelector('[name="doseBasis"]');
+    if (basisSelect) basisSelect.onchange = () => { renderHeparinDoseFields_(); previewMedicationCalculation_(); };
+    renderHeparinDoseFields_();
+  }
+  result.classList.add('hidden');
+}
+function renderHeparinDoseFields_() {
+  const target = $('heparinDoseFields');
+  const basis = $('medCalcFields').querySelector('[name="doseBasis"]')?.value || '';
+  if (!target) return;
+  if (basis === 'total_units') target.innerHTML = medicationField_('totalDoseUnits', 'Total unit sesuai instruksi', 1000000000, 'unit');
+  else if (basis === 'per_kg_total' || basis === 'per_kg_hour') target.innerHTML = medicationField_('doseUnitsPerKg', 'Dosis sesuai instruksi', 100000000, basis === 'per_kg_hour' ? 'unit/kg/jam' : 'unit/kg') + medicationField_('weightKg', 'Berat badan', 500, 'kg');
+  else target.replaceChildren();
+}
+function showMedicationResult_(result, confirmed) {
+  const box = $('medCalcResult');
+  const verified = result.medicineStatus === 'Terverifikasi';
+  const status = confirmed
+    ? (result.auditWarning ? 'Dihitung server · audit umum gagal dicatat' : 'Hasil hitung tersimpan pada audit')
+    : (verified ? 'Pratinjau hitung otomatis' : 'Pratinjau saja · belum diverifikasi');
+  const extra = [];
+  if (Number.isFinite(result.totalDoseMg)) extra.push(['Total dosis', `${formatCalcNumber(result.totalDoseMg)} mg`]);
+  if (Number.isFinite(result.totalUnits)) extra.push(['Total unit', `${formatCalcNumber(result.totalUnits)} unit`]);
+  if (Number.isFinite(result.drawVolumeMl)) extra.push(['Volume obat diambil', `${formatCalcNumber(result.drawVolumeMl)} mL`]);
+  if (Number.isFinite(result.diluentVolumeMl)) extra.push(['Volume pengencer', `${formatCalcNumber(result.diluentVolumeMl)} mL`]);
+  if (Number.isFinite(result.concentration)) extra.push(['Konsentrasi akhir', `${formatCalcNumber(result.concentration)} ${result.concentrationUnit || ''}`]);
+  const summary = extra.map(([label, value]) => `<div class="calc-summary-item"><span>${esc(label)}</span><b>${esc(value)}</b></div>`).join('');
+  const steps = (result.steps || []).map((step, i) => `<li><b>${i + 1}. ${esc(step.label)}</b><span>${esc(step.formula)}</span><strong>${esc(step.value)}</strong></li>`).join('');
+  const dbWarning = result.medicineStatus && result.medicineStatus !== 'Terverifikasi'
+    ? `<div class="notice notice-red"><b>Status obat: ${esc(result.medicineStatus)}.</b> Angka ini hanya pratinjau aritmetika. Jangan gunakan untuk menyiapkan atau memberikan obat sampai identitas, sediaan, rumus, dan SOP disahkan petugas klinis berwenang.</div>` : '';
+  box.innerHTML = `${dbWarning}
+    <div class="medcalc-result-head"><div><span class="medcalc-kicker">${esc(result.medicineName || 'Obat ICU')}</span><h3>${esc(status)}</h3></div><span class="medcalc-check" aria-hidden="true">✓</span></div>
+    <div class="medcalc-output"><span>KECEPATAN SYRINGE PUMP</span><strong>${esc(formatCalcNumber(result.mlPerHour))} <small>mL/jam</small></strong></div>
+    ${summary ? `<div class="calc-summary-grid">${summary}</div>` : ''}
+    <details class="calc-details"><summary>Lihat rumus dan rincian perhitungan</summary><p><b>Rumus utama:</b> ${esc(result.formula || '')}</p><ol class="medcalc-steps">${steps}</ol></details>
+    <div class="notice notice-blue calc-safety">${esc(result.warning || 'Hasil hanya perhitungan aritmetika. Cocokkan dengan instruksi, label sediaan, dan SOP rumah sakit.')}</div>`;
+  box.classList.remove('hidden');
+}
+function previewMedicationCalculation_() {
+  medCalcRevision++;
+  const box = $('medCalcResult'), form = $('medCalcForm');
+  box.classList.add('hidden'); box.replaceChildren();
+  if (!form || form.classList.contains('hidden') || !form.checkValidity()) return;
+  try {
+    const id = $('medCalcMedicine').value;
+    const medicine = medicines.find(item => String(item.id) === String(id));
+    const preview = calculateMedicationArithmetic_(id, formObject(form));
+    preview.medicineName = medicine?.name || preview.medicineName;
+    preview.medicineStatus = medicine?.status || 'Perlu Verifikasi';
+    showMedicationResult_(preview, false);
+  } catch (err) { box.textContent = errorMessage(err); box.classList.remove('hidden'); }
+}
+$('medCalcMedicine').onchange = () => { medCalcRevision++; renderMedicationCalculator(); };
+$('medCalcForm').oninput = previewMedicationCalculation_;
+$('medCalcForm').onchange = previewMedicationCalculation_;
+$('medCalcReset').onclick = () => { $('medCalcForm').reset(); $('medCalcSafetyConfirm').checked = false; $('medCalcResult').classList.add('hidden'); $('medCalcResult').replaceChildren(); };
+$('medCalcForm').onsubmit = event => submitForm(event, async data => {
+  if (!allowed()) throw Error('Sesi pengguna tidak aktif.');
+  if (!$('medCalcSafetyConfirm').checked) throw Error('Konfirmasi bahwa instruksi klinis, satuan, label sediaan, volume akhir, dan durasi telah diperiksa.');
+  const id = $('medCalcMedicine').value;
+  const medicine = medicines.find(item => String(item.id) === String(id));
+  if (!medicine || medicine.status !== 'Terverifikasi') throw Error('Obat masih Perlu Verifikasi. Hasil hanya pratinjau dan belum dapat disimpan atau digunakan untuk pelayanan.');
+  const revision = medCalcRevision;
+  const expected = calculateMedicationArithmetic_(id, data);
+  const result = await callGs('calculateMedication', [token, id, data]);
+  if (revision !== medCalcRevision || $('medCalcMedicine').value !== id) return;
+  if (result?.medicineId !== id || !Number.isFinite(result.mlPerHour) || Math.abs(result.mlPerHour - expected.mlPerHour) > Math.max(Number.MIN_VALUE, Math.abs(expected.mlPerHour) * 1e-12)) throw Error('Hasil server berbeda dari pratinjau. Jangan gunakan hasil; periksa versi frontend/backend.');
+  showMedicationResult_(result, true);
+}, 'Memeriksa perhitungan...');
 
 /* PASIEN PULANG — akses berdasarkan role dan penugasan. */
 function requestId() {
@@ -766,9 +1036,10 @@ async function loadDischarges() {
   box.textContent = 'Memuat pengajuan...';
   $('dischargeCreate').classList.add('hidden');
   $('dischargeGuide').textContent = ({
-    admin: 'Administrator: lihat pengajuan dan setujui administrasi saat status Menunggu Admin. Untuk membuat pengajuan baru, buat atau aktifkan akun Perawat dan Dokter, lalu login sebagai Perawat.',
-    nurse: 'Perawat: masukkan nama atau kode pasien, pilih unit dan dokter aktif, simpan draft, lalu buka Detail & tracking untuk mengajukan kepada dokter.',
-    doctor: 'Dokter: buka pengajuan yang ditugaskan kepada Anda saat status Menunggu Dokter. Catat persetujuan atau kembalikan kepada perawat.'
+    admin: 'Administrator: periksa kelengkapan administrasi. Nama/kode pasien dapat dilihat untuk pencocokan internal; keputusan klinis tetap oleh DPJP.',
+    nurse: 'Perawat: masukkan nama atau kode pasien, pilih nama DPJP, ajukan, lalu berikan edukasi pulang setelah tahap Farmasi selesai.',
+    doctor: 'DPJP: konfirmasi pasien boleh pulang sesuai penilaian klinis, atau kembalikan pengajuan kepada perawat.',
+    pharmacy: 'Farmasi: selesaikan resep dan konfirmasi obat telah diserahkan/diambil.'
   })[currentUser.role] || 'Gunakan modul sesuai kewenangan akun.';
   try {
     const rows = await callGs('listDischarges', [token]);
@@ -791,7 +1062,7 @@ async function loadDischarges() {
     const select = $('dischargeDoctor');
     const previous = select.value;
     select.replaceChildren(new Option('Pilih dokter aktif', ''));
-    doctors.forEach(doctor => select.add(new Option(doctor.name + ' (' + doctor.email + ')', doctor.email)));
+    doctors.forEach(doctor => select.add(new Option(doctor.name, doctor.email)));
     if (doctors.some(doctor => doctor.email === previous)) select.value = previous;
     $('dischargeCreate').classList.remove('hidden');
     $('doctorAvailability').textContent = doctors.length
@@ -806,17 +1077,74 @@ async function loadDischarges() {
     reportError(err);
   }
 }
+const DISCHARGE_STEP_LABELS = [
+  'Boleh pulang dari DPJP',
+  'Resep selesai di Farmasi',
+  'Administrasi selesai',
+  'Boleh ambil obat di Farmasi',
+  'Penjelasan pulang Perawat'
+];
+function dischargeProgress_(item) {
+  if (Array.isArray(item.progress) && item.progress.length === 5) return item.progress.map(Boolean);
+  const status = item.status;
+  if (status === 'Selesai') return [true, true, true, true, true];
+  return [
+    ['Disetujui Dokter','Menunggu Farmasi Resep','Menunggu Admin','Disetujui Admin','Menunggu Farmasi Pengambilan','Menunggu Edukasi Perawat'].includes(status),
+    ['Menunggu Admin','Disetujui Admin','Menunggu Farmasi Pengambilan','Menunggu Edukasi Perawat'].includes(status),
+    ['Disetujui Admin','Menunggu Farmasi Pengambilan','Menunggu Edukasi Perawat'].includes(status),
+    status === 'Menunggu Edukasi Perawat',
+    false
+  ];
+}
+function dischargeStatusLabel_(status) {
+  return ({
+    Draft:'Belum diajukan',
+    'Menunggu Dokter':'Menunggu DPJP',
+    'Disetujui Dokter':'DPJP menyetujui',
+    'Menunggu Farmasi Resep':'Menunggu resep Farmasi',
+    'Menunggu Admin':'Menunggu administrasi',
+    'Disetujui Admin':'Administrasi selesai',
+    'Menunggu Farmasi Pengambilan':'Menunggu pengambilan obat',
+    'Menunggu Edukasi Perawat':'Menunggu edukasi perawat',
+    Dikembalikan:'Perlu perbaikan',
+    Selesai:'Selesai'
+  })[status] || status || 'Dalam proses';
+}
+function dischargeProgressHtml_(progress, compact = false) {
+  const done = progress || [false,false,false,false,false];
+  const activeIndex = done.findIndex(v => !v);
+  if (compact) {
+    return `<div class="discharge-progress-compact" aria-label="Progres ${done.filter(Boolean).length} dari 5 tahap">${done.map((v,i)=>`<span class="${v?'done':i===activeIndex?'current':''}" title="${esc(DISCHARGE_STEP_LABELS[i])}">${v?'✓':i+1}</span>`).join('')}</div>`;
+  }
+  return `<ol class="discharge-steps">${DISCHARGE_STEP_LABELS.map((label,i)=>`<li class="${done[i]?'done':i===activeIndex?'current':''}"><span class="step-mark">${done[i]?'✓':i+1}</span><span class="step-copy"><b>${esc(label)}</b><small>${done[i]?'Selesai':i===activeIndex?'Tahap saat ini':'Menunggu tahap sebelumnya'}</small></span></li>`).join('')}</ol>`;
+}
 function renderDischarges() {
   $('dischargeTotal').textContent = discharges.length;
   $('dischargeOpen').textContent = discharges.filter(item => item.status !== 'Selesai').length;
   $('dischargeAction').textContent = discharges.filter(item => item.actions?.length).length;
   $('dischargeDone').textContent = discharges.filter(item => item.status === 'Selesai').length;
   const query = $('dischargeSearch').value.trim().toLowerCase();
-  const status = $('dischargeStatus').value;
-  const list = discharges.filter(item => (!status || item.status === status) && [item.id, item.patientIdentifier, item.patientCode, item.unit, item.status].join(' ').toLowerCase().includes(query));
+  const filter = $('dischargeStatus').value;
+  const list = discharges.filter(item => {
+    const searchable = [item.id, item.patientIdentifier, item.patientCode, item.unit, item.doctorName, dischargeStatusLabel_(item.status)].join(' ').toLowerCase();
+    if (query && !searchable.includes(query)) return false;
+    if (filter === 'action' && !item.actions?.length) return false;
+    if (filter === 'progress' && (item.status === 'Selesai' || item.actions?.length)) return false;
+    if (filter === 'done' && item.status !== 'Selesai') return false;
+    return true;
+  });
   $('dischargeList').innerHTML = list.length ? list.map(item => {
-    const patientIdentifier = item.patientIdentifier || item.patientCode || 'Pengajuan administrasi';
-    return `<article class="medcard"><span class="badge ${statusClass(item.status)}">${esc(item.status)}</span><h3>${esc(patientIdentifier)}</h3><p><b>Unit:</b> ${esc(item.unit)}</p><p><b>ID:</b> ${esc(item.id)}</p><p><b>Diperbarui:</b> ${esc(formatDate(item.updatedAt))}</p><p>${item.actions?.length ? 'Tersedia tindakan sesuai role Anda.' : 'Menunggu tahap berikutnya atau sudah selesai.'}</p><button class="smallbtn" data-action="detail-discharge" data-id="${esc(item.id)}">Detail & tracking</button></article>`;
+    const patientIdentifier = item.patientIdentifier || item.patientCode || 'Pengajuan pasien pulang';
+    const progress = dischargeProgress_(item);
+    const returned = item.status === 'Dikembalikan';
+    return `<article class="discharge-card">
+      <div class="discharge-card-top"><span class="badge ${statusClass(item.status)}">${esc(dischargeStatusLabel_(item.status))}</span><small>${esc(item.unit || 'Unit')}</small></div>
+      <h3>${esc(patientIdentifier)}</h3>
+      <p class="discharge-id">DPJP: ${esc(item.doctorName || 'Belum ditentukan')} · ID: ${esc(item.id)}</p>
+      ${dischargeProgressHtml_(progress, true)}
+      ${returned ? '<p class="discharge-returned">Pengajuan perlu diperbaiki oleh Perawat.</p>' : ''}
+      <div class="discharge-card-bottom"><small>Diperbarui ${esc(formatDate(item.updatedAt))}</small><button class="smallbtn" data-action="detail-discharge" data-id="${esc(item.id)}">Lihat progres</button></div>
+    </article>`;
   }).join('') : '<div class="empty">Belum ada pengajuan yang cocok.</div>';
 }
 $('dischargeSearch').oninput = renderDischarges;
@@ -835,12 +1163,22 @@ $('dischargeForm').onsubmit = event => submitForm(event, async (data, form) => {
   data.patientIdentifier = patientIdentifier;
   if (!dischargeRequestId) dischargeRequestId = requestId();
   data.requestId = dischargeRequestId;
-  const result = await callGs('createDischarge', [token, data]);
+  const created = await callGs('createDischarge', [token, data]);
   dischargeRequestId = '';
   form.reset();
-  toast(result.message + auditNotice(result) + ' Buka Detail & tracking untuk mengajukan ke dokter.');
+  let message = created.message || 'Pengajuan tersimpan.';
+  try {
+    const detail = await callGs('getDischarge', [token, created.id]);
+    if (detail.actions?.some(action => action.key === 'submit')) {
+      const submitted = await callGs('transitionDischarge', [token, created.id, 'submit', detail.version, 'Pengajuan diteruskan kepada DPJP.']);
+      message = submitted.message || 'Pengajuan berhasil diteruskan kepada DPJP.';
+    }
+  } catch (submitError) {
+    message += ' Draft tersimpan, tetapi belum berhasil diajukan otomatis. Buka progres untuk melanjutkan.';
+  }
+  toast(message + auditNotice(created));
   await loadDischarges();
-}, 'Menyimpan draft...');
+}, 'Mengajukan ke DPJP...');
 async function openDischarge(id, button) {
   await clickBusy(button, async () => {
     const discharge = await callGs('getDischarge', [token, id]);
@@ -849,31 +1187,73 @@ async function openDischarge(id, button) {
   }, 'Memuat...');
 }
 function timelineHtml(discharge) {
-  return (discharge.timeline || []).map(event => `<article><b>${esc(event.status)}</b><br><small>${esc(formatDate(event.time))} • ${esc(roleLabel(event.role))} • ${esc(event.actor)}</small><p>${esc(event.note)}</p></article>`).join('');
+  return (discharge.timeline || []).map(event => `<article><b>${esc(dischargeStatusLabel_(event.status))}</b><br><small>${esc(formatDate(event.time))} • ${esc(roleLabel(event.role))}</small><p>${esc(event.note)}</p></article>`).join('');
+}
+function dischargeActionCopy_(key) {
+  return ({
+    submit: ['Ajukan ke DPJP', 'Pengajuan akan diteruskan kepada DPJP.'],
+    doctorApprove: ['DPJP menyatakan boleh pulang', 'Pastikan keputusan pulang telah dibuat oleh DPJP berdasarkan penilaian klinis.'],
+    doctorReturn: ['Kembalikan ke Perawat', 'Pengajuan akan dikembalikan kepada Perawat untuk diperbaiki.'],
+    nurseReady: ['Teruskan ke Farmasi', 'Pengajuan akan diteruskan ke Farmasi untuk penyelesaian resep.'],
+    pharmacyRxComplete: ['Resep selesai di Farmasi', 'Konfirmasi bahwa proses resep telah selesai di Farmasi.'],
+    pharmacyReturn: ['Kembalikan ke Perawat', 'Pengajuan akan dikembalikan kepada Perawat untuk diperbaiki.'],
+    adminApprove: ['Administrasi selesai', 'Konfirmasi bahwa pemeriksaan administrasi telah selesai. Ini bukan izin klinis kepulangan.'],
+    adminReturn: ['Kembalikan untuk perbaikan', 'Pengajuan akan dikembalikan untuk perbaikan administrasi.'],
+    pharmacyDispense: ['Obat sudah diambil', 'Konfirmasi obat telah diserahkan/diambil di Farmasi.'],
+    finalize: ['Edukasi pulang selesai', 'Konfirmasi bahwa Perawat telah memberikan penjelasan pulang.'],
+    finalizeLegacy: ['Selesaikan proses', 'Konfirmasi proses administrasi pasien pulang telah selesai.']
+  })[key] || ['Konfirmasi tahap', 'Pastikan tahap ini telah selesai.'];
+}
+function dischargeActionNote_(key) {
+  return ({
+    submit:'Pengajuan diteruskan kepada DPJP.',
+    doctorApprove:'DPJP menyatakan pasien boleh pulang sesuai penilaian klinis.',
+    nurseReady:'Pengajuan diteruskan ke Farmasi.',
+    pharmacyRxComplete:'Penyelesaian resep telah dikonfirmasi oleh Farmasi.',
+    adminApprove:'Pemeriksaan administrasi telah selesai; bukan izin klinis kepulangan.',
+    pharmacyDispense:'Obat telah diserahkan/diambil di Farmasi.',
+    finalize:'Perawat telah memberikan penjelasan pulang kepada pasien/keluarga.',
+    finalizeLegacy:'Proses pasien pulang telah difinalisasi oleh Perawat.'
+  })[key] || '';
 }
 function renderDischargeDetail(discharge) {
   const patientIdentifier = discharge.patientIdentifier || discharge.patientCode || '';
-  const actionForm = discharge.actions?.length ? `<form id="transitionForm">
-    <label>Tindakan<select name="action" required>${discharge.actions.map(action => `<option value="${esc(action.key)}">${esc(action.label)}</option>`).join('')}</select></label>
-    <label>Catatan administratif (minimal 5 karakter)<textarea name="note" required minlength="5" maxlength="300" rows="3" placeholder="Catatan proses administrasi; tanpa rincian klinis."></textarea></label>
-    <label style="display:flex;gap:8px;align-items:start"><input name="confirm" type="checkbox" required style="width:auto;margin-top:3px">Saya memahami persetujuan administrasi bukan izin klinis kepulangan pasien.</label>
-    <button type="submit">Konfirmasi tindakan</button>
-  </form>` : '';
-  showModal('Detail & tracking pasien pulang', `<div class="notice notice-blue">Persetujuan administrasi bukan izin klinis kepulangan pasien.</div>
-    <p><b>ID:</b> ${esc(discharge.id)}</p>
-    ${patientIdentifier ? `<p><b>Nama Pasien / Kode Pasien:</b> ${esc(patientIdentifier)}</p>` : ''}
-    <p><b>Unit:</b> ${esc(discharge.unit)}<br><b>Perawat:</b> ${esc(discharge.owner)}<br><b>Dokter:</b> ${esc(discharge.doctor)}</p>
-    <p><span class="badge ${statusClass(discharge.status)}">${esc(discharge.status)}</span></p>
-    <h3>Riwayat proses</h3><div class="timeline">${timelineHtml(discharge)}</div>
-    ${actionForm}
-    ${discharge.status === 'Selesai' ? '<div class="actions"><button id="printDischargeButton">Cetak / Simpan PDF</button></div>' : ''}`);
-  const form = $('transitionForm');
-  if (form) form.onsubmit = event => submitForm(event, async data => {
-    const result = await callGs('transitionDischarge', [token, discharge.id, data.action, discharge.version, data.note]);
-    closeModal();
-    toast(result.message + auditNotice(result));
-    await loadDischarges();
-  }, 'Menyimpan tindakan...');
+  const progress = dischargeProgress_(discharge);
+  const actions = discharge.actions || [];
+  const actionButtons = actions.map(action => {
+    const copy = dischargeActionCopy_(action.key);
+    const isReturn = /Return/.test(action.key);
+    return `<button type="button" class="${isReturn?'secondary':'success'} discharge-action-button" data-discharge-action="${esc(action.key)}">${esc(copy[0])}</button>`;
+  }).join('');
+  const returnNotice = discharge.status === 'Dikembalikan'
+    ? '<div class="notice notice-red">Pengajuan dikembalikan. Perawat dapat memperbaiki dan mengajukan kembali.</div>' : '';
+  showModal('Progres Pasien Pulang', `
+    ${returnNotice}
+    <div class="discharge-detail-header"><div><span class="muted">Nama / kode pasien</span><h3>${esc(patientIdentifier || 'Pengajuan pasien pulang')}</h3></div><span class="badge ${statusClass(discharge.status)}">${esc(dischargeStatusLabel_(discharge.status))}</span></div>
+    <div class="discharge-meta"><span><small>Unit</small><b>${esc(discharge.unit)}</b></span><span><small>DPJP</small><b>${esc(discharge.doctorName || 'Tidak tersedia')}</b></span><span><small>ID proses</small><b>${esc(discharge.id)}</b></span></div>
+    <h4 class="section-mini-title">Lima tahap pasien pulang</h4>
+    ${dischargeProgressHtml_(progress, false)}
+    ${actions.length ? `<div class="discharge-action-panel"><h4>Tindakan Anda</h4><p class="muted">Pilih satu tindakan setelah tahap terkait benar-benar selesai.</p><div class="actions discharge-actions">${actionButtons}</div></div>` : '<div class="notice notice-blue">Belum ada tindakan untuk akun Anda. Proses sedang menunggu petugas pada tahap berikutnya.</div>'}
+    <details class="discharge-history"><summary>Lihat riwayat proses</summary><div class="timeline">${timelineHtml(discharge)}</div></details>
+    ${discharge.status === 'Selesai' ? '<div class="actions"><button id="printDischargeButton" type="button">Cetak ringkasan / PDF</button></div>' : ''}
+    <p class="status-help">Persetujuan administrasi bukan izin klinis kepulangan. Keputusan pulang tetap oleh DPJP.</p>`);
+  $('modalBody').querySelectorAll('[data-discharge-action]').forEach(button => {
+    button.onclick = () => clickBusy(button, async () => {
+      const key = button.dataset.dischargeAction;
+      const copy = dischargeActionCopy_(key);
+      if (!confirm(copy[1])) return;
+      let note = dischargeActionNote_(key);
+      if (/Return/.test(key)) {
+        note = String(prompt('Tuliskan alasan pengembalian (minimal 5 karakter).') || '').trim();
+        if (note.length < 5) throw Error('Alasan pengembalian minimal 5 karakter.');
+        if (note.length > 300) throw Error('Alasan maksimal 300 karakter.');
+      }
+      const result = await callGs('transitionDischarge', [token, discharge.id, key, discharge.version, note || 'Tahap dikonfirmasi sesuai alur pasien pulang.']);
+      closeModal();
+      toast(result.message + auditNotice(result));
+      await loadDischarges();
+    }, 'Memproses...');
+  });
 
   const printButton = $('printDischargeButton');
   if (printButton) printButton.onclick = () => clickBusy(printButton, async () => {
@@ -883,8 +1263,8 @@ function renderDischargeDetail(discharge) {
     const print = $('printArea');
     print.innerHTML = `<h1>EXTRAVA CARE</h1><h2>Ringkasan administrasi pasien pulang</h2>
       <p><strong>${esc(summary.warning)}</strong></p>
-      <p>ID: ${esc(summary.id)}<br>${patient ? 'Nama Pasien / Kode Pasien: ' + esc(patient) + '<br>' : ''}Unit: ${esc(summary.unit)}<br>Status: ${esc(summary.status)}<br>Dicetak: ${esc(formatDate(summary.generatedAt))}</p>
-      <table><thead><tr><th>Waktu / petugas</th><th>Status</th><th>Catatan</th></tr></thead><tbody>${summary.timeline.map(event => `<tr><td>${esc(formatDate(event.time))}<br>${esc(roleLabel(event.role))}<br>${esc(event.actor)}</td><td>${esc(event.status)}</td><td>${esc(event.note)}</td></tr>`).join('')}</tbody></table>
+      <p>ID: ${esc(summary.id)}<br>${patient ? 'Nama Pasien / Kode Pasien: ' + esc(patient) + '<br>' : ''}Unit: ${esc(summary.unit)}<br>DPJP: ${esc(summary.doctorName || '—')}<br>Status: ${esc(dischargeStatusLabel_(summary.status))}<br>Dicetak: ${esc(formatDate(summary.generatedAt))}</p>
+      <table><thead><tr><th>Waktu / petugas</th><th>Status</th><th>Catatan</th></tr></thead><tbody>${summary.timeline.map(event => `<tr><td>${esc(formatDate(event.time))}<br>${esc(roleLabel(event.role))}</td><td>${esc(dischargeStatusLabel_(event.status))}</td><td>${esc(event.note)}</td></tr>`).join('')}</tbody></table>
       <p>Dokumen administrasi internal. Bukan surat pulang, rekam medis, atau persetujuan klinis resmi.</p>`;
     print.classList.add('ready');
     window.print();
@@ -893,5 +1273,4 @@ function renderDischargeDetail(discharge) {
 window.addEventListener('afterprint', clearPrint);
 
 // Inisialisasi awal setelah semua elemen dan handler tersedia.
-renderCalc();
 restoreSession();
