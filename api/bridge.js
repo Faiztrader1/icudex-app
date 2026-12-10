@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * EXTRAVA CARE — Vercel serverless bridge
+ * EXTRAVA CARE — Vercel serverless bridge | EC-26-MOBILE-SIMPLE-03
  * Route: /api/bridge
  * Required Vercel Environment Variables:
  *   GAS_WEB_APP_URL       = existing Apps Script Web App URL ending in /exec
@@ -13,8 +13,8 @@ const ALLOWED_ACTIONS = new Set([
   'requestRegistrationOtp','requestInvitationOtp','verifyRegistrationOtp',
   'requestPasswordResetOtp','confirmPasswordReset','changePassword',
   'getUsers','createUser','setUserStatus','resetUserPassword',
-  'addMedicine','updateMedicine','verifyMedicine','getActivity',
-  'calculateFlowRate','calculateInfusion','getDischargeDoctors',
+  'updateMedicine','verifyMedicine','getActivity',
+  'calculateFlowRate','calculateInfusion','calculateMedication','getDischargeDoctors',
   'createDischarge','listDischarges','getDischarge','transitionDischarge',
   'getDischargeSummary','getSystemStatus'
 ]);
