@@ -1,7 +1,7 @@
 'use strict';
 
-/* EXTRAVA CARE — GitHub / Vercel | EC-26-MOBILE-SIMPLE-03 */
-/* Frontend kompatibel dengan Apps Script EC-26-MOBILE-SIMPLE-03. */
+/* EXTRAVA CARE — GitHub / Vercel | EC-26-MOBILE-SIMPLE-04 */
+/* Frontend kompatibel dengan Apps Script EC-26-MOBILE-SIMPLE-04. */
 
 // Sinkronkan atribut hidden bawaan HTML dengan class .hidden yang dipakai UI lama.
 const initialVisibilityNodes = Array.from(document.querySelectorAll('[hidden]'));
@@ -523,9 +523,6 @@ function medicineComplete(medicine) {
   if (Array.isArray(medicine.missingFields)) return medicine.missingFields.length === 0;
   return ['name', 'category', 'generic', 'description', 'concentration', 'reference'].every(key => !medicineFieldIncomplete(medicine[key]));
 }
-function isMiloz(medicine) {
-  return String(medicine.id).toUpperCase() === 'OB003' || String(medicine.name).trim().toLowerCase() === 'miloz';
-}
 function statusClass(status) {
   return ['Terverifikasi', 'Aktif', 'Selesai', 'Disetujui Admin', 'Disetujui Dokter'].includes(status)
     ? 'green'
@@ -542,11 +539,10 @@ function renderMedicines() {
   $('medicineList').innerHTML = list.length ? list.map(medicine => {
     const complete = medicineComplete(medicine);
     const id = esc(medicine.id);
-    const miloz = isMiloz(medicine);
     const buttons = isAdmin() ? `<div class="actions">
       <button class="smallbtn secondary" data-action="edit-med" data-id="${id}">Edit</button>
-      ${medicine.status !== 'Terverifikasi' && !miloz ? `<button class="smallbtn success" data-action="verify-med" data-id="${id}" ${complete ? '' : 'disabled'}>Verifikasi</button>` : ''}
-      ${!miloz ? `<button class="smallbtn danger" data-action="reject-med" data-id="${id}">Tolak</button>` : ''}
+      ${medicine.status !== 'Terverifikasi' ? `<button class="smallbtn success" data-action="verify-med" data-id="${id}" ${complete ? '' : 'disabled'}>Verifikasi</button>` : ''}
+      <button class="smallbtn danger" data-action="reject-med" data-id="${id}">Tolak</button>
     </div>` : '';
     return `<article class="medcard">
       <span class="badge">${esc(medicine.category || 'Tanpa kategori')}</span>
@@ -557,7 +553,6 @@ function renderMedicines() {
       <p><b>Konsentrasi:</b> ${esc(medicine.concentration || 'Belum diisi')}</p>
       <p><b>Referensi:</b> ${esc(medicine.reference || 'Belum tersedia')}</p>
       <div class="actions"><span class="badge ${statusClass(medicine.status)}">${esc(medicine.status || 'Belum ditentukan')}</span><span class="badge ${complete ? 'green' : 'orange'}">${complete ? 'Informasi lengkap' : 'Informasi belum lengkap'}</span></div>
-      ${miloz ? '<p class="status-help">Miloz belum dikonfirmasi; jangan digunakan sebagai referensi klinis.</p>' : ''}
       ${!complete ? '<p class="status-help">Belum layak dijadikan referensi klinis. Lengkapi dari sumber resmi, lalu verifikasi ulang.</p>' : ''}
       ${medicine.verificationNote ? `<p><b>Catatan:</b> ${esc(medicine.verificationNote)}</p>` : ''}
       ${buttons}
@@ -593,7 +588,7 @@ function openMedicineModal(id) {
 function openVerifyModal(id, status) {
   if (!isAdmin() || !allowed()) return;
   const medicine = medicines.find(item => String(item.id) === id);
-  if (!medicine || isMiloz(medicine)) return;
+  if (!medicine) return;
   if (status === 'Terverifikasi' && !medicineComplete(medicine)) {
     toast('Lengkapi informasi obat dahulu.');
     return;
@@ -698,18 +693,18 @@ $('activitySearch').oninput = renderActivity;
 $('reloadActivity').onclick = () => clickBusy($('reloadActivity'), loadActivity);
 
 /* KALKULATOR OBAT ICU — formulir khusus per obat, aritmetika berbasis input klinis. */
-/* Pemetaan 10 item katalog. Sembilan template menghitung aritmetika input; OB003 tetap terkunci karena identitas 'Miloz' belum dipastikan. */
+/* Pemetaan 10 item katalog. OB003 kini Dobutamine; OB010 memakai kalkulasi volume campuran tanpa durasi. */
 const MED_CALC_CONFIG = {
   OB001: { name: 'Nicardipine', type: 'weight_rate', label: 'Dosis berbasis berat badan (mikro/nano per kg/menit)' },
   OB002: { name: 'Norepinephrine', type: 'weight_rate', label: 'Dosis berbasis berat badan (mikro/nano per kg/menit)' },
-  OB003: { name: 'Miloz', type: 'locked', label: 'Identitas zat aktif perlu dikonfirmasi' },
+  OB003: { name: 'Dobutamine', type: 'weight_rate', label: 'Dosis yang diminta (mcg/kg/menit) + berat badan + total sediaan + total campuran → mL/jam' },
   OB004: { name: 'Morphine', type: 'dose_rate', label: 'Dosis per jam' },
   OB005: { name: 'Amiodarone', type: 'rate_duration', label: 'Dosis per menit dan durasi' },
   OB006: { name: 'Epinephrine', type: 'weight_rate', label: 'Dosis berbasis berat badan (mikro/nano per kg/menit)' },
   OB007: { name: 'Phenytoin', type: 'total_dose_minutes', label: 'Dosis total dan waktu pemberian' },
   OB008: { name: 'Phenobarbital', type: 'total_dose_minutes', label: 'Dosis total dan waktu pemberian' },
   OB009: { name: 'Heparin', type: 'heparin_units', label: 'Unit berbasis berat badan dan durasi' },
-  OB010: { name: 'Furosemide', type: 'total_dose_hours', label: 'Dosis total dan durasi infus' }
+  OB010: { name: 'Furosemide', type: 'requested_dose_mix', label: 'Dosis yang diminta + total sediaan + total campuran → volume sesuai dosis (tanpa durasi)' }
 };
 
 function positiveField_(values, key, label, max) {
@@ -725,20 +720,21 @@ function safeDiluent_(finalVolume, drugVolume) {
 function calculateMedicationArithmetic_(medicineId, values) {
   const config = MED_CALC_CONFIG[String(medicineId)];
   if (!config) throw Error('Template perhitungan obat tidak tersedia.');
-  if (config.type === 'locked') throw Error('Kalkulator belum tersedia: identitas zat aktif Miloz harus dikonfirmasi terlebih dahulu.');
+  if (config.type === 'locked') throw Error('Template kalkulator untuk obat ini belum tersedia.');
   const steps = [];
   let result = { success: true, medicineId: String(medicineId), medicineName: config.name, formulaType: config.type };
   if (config.type === 'weight_rate') {
-    const doseInput = positiveField_(values, 'doseMcgKgMin', 'Dosis sesuai instruksi', 100000000);
+    const doseInput = positiveField_(values, 'doseMcgKgMin', 'Dosis yang diminta', 100000000);
     const doseScale = String(values.doseScale || 'mcg');
     if (!['mcg', 'ng'].includes(doseScale)) throw Error('Pilih satuan dosis mikro atau nano.');
+    if (config.name === 'Dobutamine' && doseScale !== 'mcg') throw Error('Dobutamine pada template ini menggunakan satuan mcg/kg/menit sesuai referensi customer.');
     const dose = doseScale === 'ng' ? doseInput / 1000 : doseInput;
     const weight = positiveField_(values, 'weightKg', 'Berat badan (kg)', 500);
-    const ampMg = positiveField_(values, 'ampouleDrugMg', 'Total kandungan sediaan (mg)', 1000000);
-    const ampMl = positiveField_(values, 'ampouleVolumeMl', 'Total volume sediaan (mL)', 10000);
+    const ampMg = positiveField_(values, 'ampouleDrugMg', 'Total dosis ampul/vial (mg)', 1000000);
+    const ampMl = positiveField_(values, 'ampouleVolumeMl', 'Sediaan ampul/vial (mL)', 10000);
     const ampCount = positiveField_(values, 'ampouleCount', 'Jumlah ampul', 1000);
     if (!Number.isInteger(ampCount)) throw Error('Jumlah ampul harus bilangan bulat.');
-    const finalVolume = positiveField_(values, 'finalVolumeMl', 'Volume akhir (mL)', 100000);
+    const finalVolume = positiveField_(values, 'finalVolumeMl', 'Total isi campuran (mL)', 100000);
     const totalDrugMg = ampMg * ampCount;
     const drawVolume = ampMl * ampCount;
     const diluent = safeDiluent_(finalVolume, drawVolume);
@@ -746,10 +742,10 @@ function calculateMedicationArithmetic_(medicineId, values) {
     const hourlyNeed = dose * weight * 60;
     const rate = hourlyNeed / concentration;
     result = Object.assign(result, { totalDrugMg, drawVolumeMl: drawVolume, diluentVolumeMl: diluent, mlPerHour: rate, concentration, concentrationUnit: 'mcg/mL', dosePerHour: hourlyNeed, dosePerHourUnit: 'mcg/jam', finalVolumeMl: finalVolume });
-    steps.push({ label: 'Total kandungan sediaan', formula: 'Jumlah total obat pada ampul/vial yang digunakan', value: `${formatCalcNumber(totalDrugMg)} mg` });
-    steps.push({ label: 'Total volume sediaan', formula: 'Volume total larutan obat yang digunakan', value: `${formatCalcNumber(drawVolume)} mL` });
-    steps.push({ label: 'Volume pengencer', formula: 'Volume akhir − total volume obat', value: `${formatCalcNumber(finalVolume)} − ${formatCalcNumber(drawVolume)} = ${formatCalcNumber(diluent)} mL` });
-    steps.push({ label: 'Konsentrasi akhir', formula: '(Total obat (mg) × 1.000) ÷ volume akhir (mL)', value: `(${formatCalcNumber(totalDrugMg)} × 1.000) ÷ ${formatCalcNumber(finalVolume)} = ${formatCalcNumber(concentration)} mcg/mL` });
+    steps.push({ label: 'Total dosis ampul/vial', formula: 'Jumlah total obat pada ampul/vial yang digunakan', value: `${formatCalcNumber(totalDrugMg)} mg` });
+    steps.push({ label: 'Sediaan ampul/vial', formula: 'Volume total larutan obat yang digunakan', value: `${formatCalcNumber(drawVolume)} mL` });
+    steps.push({ label: 'Volume pengencer', formula: 'Total isi campuran − sediaan ampul/vial', value: `${formatCalcNumber(finalVolume)} − ${formatCalcNumber(drawVolume)} = ${formatCalcNumber(diluent)} mL` });
+    steps.push({ label: 'Konsentrasi akhir', formula: '(Total obat (mg) × 1.000) ÷ total isi campuran (mL)', value: `(${formatCalcNumber(totalDrugMg)} × 1.000) ÷ ${formatCalcNumber(finalVolume)} = ${formatCalcNumber(concentration)} mcg/mL` });
     if (doseScale === 'ng') steps.push({ label: 'Konversi satuan dosis', formula: 'Dosis (ng/kg/menit) ÷ 1.000', value: `${formatCalcNumber(doseInput)} ÷ 1.000 = ${formatCalcNumber(dose)} mcg/kg/menit` });
     steps.push({ label: 'Kebutuhan obat per jam', formula: 'Dosis (mcg/kg/menit) × BB (kg) × 60', value: `${formatCalcNumber(dose)} × ${formatCalcNumber(weight)} × 60 = ${formatCalcNumber(hourlyNeed)} mcg/jam` });
     steps.push({ label: 'Kecepatan pompa', formula: 'Kebutuhan per jam ÷ konsentrasi akhir', value: `${formatCalcNumber(hourlyNeed)} ÷ ${formatCalcNumber(concentration)} = ${formatCalcNumber(rate)} mL/jam` });
@@ -759,11 +755,11 @@ function calculateMedicationArithmetic_(medicineId, values) {
     const unit = String(values.doseUnit || '');
     if (!['mg/jam', 'mcg/jam'].includes(unit)) throw Error('Pilih satuan dosis per jam yang benar.');
     const doseMgHour = unit === 'mcg/jam' ? dose / 1000 : dose;
-    const ampMg = positiveField_(values, 'ampouleDrugMg', 'Total kandungan sediaan (mg)', 1000000);
-    const ampMl = positiveField_(values, 'ampouleVolumeMl', 'Total volume sediaan (mL)', 10000);
+    const ampMg = positiveField_(values, 'ampouleDrugMg', 'Total dosis ampul/vial (mg)', 1000000);
+    const ampMl = positiveField_(values, 'ampouleVolumeMl', 'Sediaan ampul/vial (mL)', 10000);
     const ampCount = positiveField_(values, 'ampouleCount', 'Jumlah ampul', 1000);
     if (!Number.isInteger(ampCount)) throw Error('Jumlah ampul harus bilangan bulat.');
-    const finalVolume = positiveField_(values, 'finalVolumeMl', 'Volume akhir (mL)', 100000);
+    const finalVolume = positiveField_(values, 'finalVolumeMl', 'Total isi campuran (mL)', 100000);
     const totalDrugMg = ampMg * ampCount;
     const drawVolume = ampMl * ampCount;
     const diluent = safeDiluent_(finalVolume, drawVolume);
@@ -771,18 +767,18 @@ function calculateMedicationArithmetic_(medicineId, values) {
     const rate = doseMgHour / concentration;
     result = Object.assign(result, { totalDrugMg, drawVolumeMl: drawVolume, diluentVolumeMl: diluent, mlPerHour: rate, concentration, concentrationUnit: 'mg/mL', finalVolumeMl: finalVolume });
     steps.push({ label: 'Konversi dosis', formula: unit === 'mcg/jam' ? 'Dosis (mcg/jam) ÷ 1.000' : 'Dosis sudah dalam mg/jam', value: `${formatCalcNumber(doseMgHour)} mg/jam` });
-    steps.push({ label: 'Total kandungan sediaan', formula: 'Jumlah total obat pada ampul/vial yang digunakan', value: `${formatCalcNumber(totalDrugMg)} mg` });
-    steps.push({ label: 'Total volume sediaan', formula: 'Volume total larutan obat yang digunakan', value: `${formatCalcNumber(drawVolume)} mL` });
-    steps.push({ label: 'Volume pengencer', formula: 'Volume akhir − total volume obat', value: `${formatCalcNumber(finalVolume)} − ${formatCalcNumber(drawVolume)} = ${formatCalcNumber(diluent)} mL` });
-    steps.push({ label: 'Konsentrasi akhir', formula: 'Total obat (mg) ÷ volume akhir (mL)', value: `${formatCalcNumber(totalDrugMg)} ÷ ${formatCalcNumber(finalVolume)} = ${formatCalcNumber(concentration)} mg/mL` });
+    steps.push({ label: 'Total dosis ampul/vial', formula: 'Jumlah total obat pada ampul/vial yang digunakan', value: `${formatCalcNumber(totalDrugMg)} mg` });
+    steps.push({ label: 'Sediaan ampul/vial', formula: 'Volume total larutan obat yang digunakan', value: `${formatCalcNumber(drawVolume)} mL` });
+    steps.push({ label: 'Volume pengencer', formula: 'Total isi campuran − sediaan ampul/vial', value: `${formatCalcNumber(finalVolume)} − ${formatCalcNumber(drawVolume)} = ${formatCalcNumber(diluent)} mL` });
+    steps.push({ label: 'Konsentrasi akhir', formula: 'Total obat (mg) ÷ total isi campuran (mL)', value: `${formatCalcNumber(totalDrugMg)} ÷ ${formatCalcNumber(finalVolume)} = ${formatCalcNumber(concentration)} mg/mL` });
     steps.push({ label: 'Kecepatan pompa', formula: 'Dosis (mg/jam) ÷ konsentrasi (mg/mL)', value: `${formatCalcNumber(doseMgHour)} ÷ ${formatCalcNumber(concentration)} = ${formatCalcNumber(rate)} mL/jam` });
     result.formula = 'mL/jam = dosis (mg/jam) ÷ konsentrasi (mg/mL)';
   } else if (config.type === 'rate_duration') {
     const doseMgMin = positiveField_(values, 'doseMgMin', 'Dosis (mg/menit)', 100000);
     const duration = positiveField_(values, 'durationHours', 'Durasi (jam)', 10000);
-    const ampMg = positiveField_(values, 'ampouleDrugMg', 'Total kandungan sediaan (mg)', 1000000);
-    const ampMl = positiveField_(values, 'ampouleVolumeMl', 'Total volume sediaan (mL)', 10000);
-    const finalVolume = positiveField_(values, 'finalVolumeMl', 'Volume akhir (mL)', 100000);
+    const ampMg = positiveField_(values, 'ampouleDrugMg', 'Total dosis ampul/vial (mg)', 1000000);
+    const ampMl = positiveField_(values, 'ampouleVolumeMl', 'Sediaan ampul/vial (mL)', 10000);
+    const finalVolume = positiveField_(values, 'finalVolumeMl', 'Total isi campuran (mL)', 100000);
     const totalDose = doseMgMin * 60 * duration;
     const stockConc = ampMg / ampMl;
     const draw = totalDose / stockConc;
@@ -790,16 +786,16 @@ function calculateMedicationArithmetic_(medicineId, values) {
     const rate = finalVolume / duration;
     result = Object.assign(result, { totalDoseMg: totalDose, drawVolumeMl: draw, diluentVolumeMl: diluent, mlPerHour: rate, finalVolumeMl: finalVolume });
     steps.push({ label: 'Total dosis selama infus', formula: 'Dosis (mg/menit) × 60 × durasi (jam)', value: `${formatCalcNumber(doseMgMin)} × 60 × ${formatCalcNumber(duration)} = ${formatCalcNumber(totalDose)} mg` });
-    steps.push({ label: 'Konsentrasi sediaan', formula: 'Total kandungan sediaan (mg) ÷ total volume sediaan (mL)', value: `${formatCalcNumber(ampMg)} ÷ ${formatCalcNumber(ampMl)} = ${formatCalcNumber(stockConc)} mg/mL` });
+    steps.push({ label: 'Konsentrasi sediaan', formula: 'Total dosis ampul/vial (mg) ÷ total volume sediaan (mL)', value: `${formatCalcNumber(ampMg)} ÷ ${formatCalcNumber(ampMl)} = ${formatCalcNumber(stockConc)} mg/mL` });
     steps.push({ label: 'Volume obat yang dibutuhkan', formula: 'Total dosis (mg) ÷ konsentrasi sediaan (mg/mL)', value: `${formatCalcNumber(totalDose)} ÷ ${formatCalcNumber(stockConc)} = ${formatCalcNumber(draw)} mL` });
     steps.push({ label: 'Volume pengencer', formula: 'Volume akhir − volume obat', value: `${formatCalcNumber(finalVolume)} − ${formatCalcNumber(draw)} = ${formatCalcNumber(diluent)} mL` });
-    steps.push({ label: 'Kecepatan pompa', formula: 'Volume akhir (mL) ÷ durasi (jam)', value: `${formatCalcNumber(finalVolume)} ÷ ${formatCalcNumber(duration)} = ${formatCalcNumber(rate)} mL/jam` });
+    steps.push({ label: 'Kecepatan pompa', formula: 'Total isi campuran (mL) ÷ durasi (jam)', value: `${formatCalcNumber(finalVolume)} ÷ ${formatCalcNumber(duration)} = ${formatCalcNumber(rate)} mL/jam` });
     result.formula = 'Total dosis = dosis per menit × 60 × durasi; mL/jam = volume akhir ÷ durasi';
   } else if (config.type === 'total_dose_minutes' || config.type === 'total_dose_hours') {
     const totalDose = positiveField_(values, 'totalDoseMg', 'Dosis total (mg)', 1000000);
-    const ampMg = positiveField_(values, 'ampouleDrugMg', 'Total kandungan sediaan (mg)', 1000000);
-    const ampMl = positiveField_(values, 'ampouleVolumeMl', 'Total volume sediaan (mL)', 10000);
-    const finalVolume = positiveField_(values, 'finalVolumeMl', 'Volume akhir (mL)', 100000);
+    const ampMg = positiveField_(values, 'ampouleDrugMg', 'Total dosis ampul/vial (mg)', 1000000);
+    const ampMl = positiveField_(values, 'ampouleVolumeMl', 'Sediaan ampul/vial (mL)', 10000);
+    const finalVolume = positiveField_(values, 'finalVolumeMl', 'Total isi campuran (mL)', 100000);
     const duration = config.type === 'total_dose_minutes'
       ? positiveField_(values, 'durationMinutes', 'Durasi (menit)', 100000)
       : positiveField_(values, 'durationHours', 'Durasi (jam)', 10000);
@@ -809,19 +805,41 @@ function calculateMedicationArithmetic_(medicineId, values) {
     const diluent = safeDiluent_(finalVolume, draw);
     const rate = finalVolume / durationHours;
     result = Object.assign(result, { drawVolumeMl: draw, diluentVolumeMl: diluent, mlPerHour: rate, finalVolumeMl: finalVolume, durationHours });
-    steps.push({ label: 'Konsentrasi sediaan', formula: 'Total kandungan sediaan (mg) ÷ total volume sediaan (mL)', value: `${formatCalcNumber(ampMg)} ÷ ${formatCalcNumber(ampMl)} = ${formatCalcNumber(stockConc)} mg/mL` });
+    steps.push({ label: 'Konsentrasi sediaan', formula: 'Total dosis ampul/vial (mg) ÷ total volume sediaan (mL)', value: `${formatCalcNumber(ampMg)} ÷ ${formatCalcNumber(ampMl)} = ${formatCalcNumber(stockConc)} mg/mL` });
     steps.push({ label: 'Volume obat yang dibutuhkan', formula: 'Dosis total (mg) ÷ konsentrasi sediaan (mg/mL)', value: `${formatCalcNumber(totalDose)} ÷ ${formatCalcNumber(stockConc)} = ${formatCalcNumber(draw)} mL` });
     steps.push({ label: 'Volume pengencer', formula: 'Volume akhir − volume obat', value: `${formatCalcNumber(finalVolume)} − ${formatCalcNumber(draw)} = ${formatCalcNumber(diluent)} mL` });
     steps.push({ label: 'Konversi durasi', formula: config.type === 'total_dose_minutes' ? 'Durasi (menit) ÷ 60' : 'Durasi sudah dalam jam', value: `${formatCalcNumber(duration)} ${config.type === 'total_dose_minutes' ? 'menit' : 'jam'} = ${formatCalcNumber(durationHours)} jam` });
-    steps.push({ label: 'Kecepatan pompa', formula: 'Volume akhir (mL) ÷ durasi (jam)', value: `${formatCalcNumber(finalVolume)} ÷ ${formatCalcNumber(durationHours)} = ${formatCalcNumber(rate)} mL/jam` });
+    steps.push({ label: 'Kecepatan pompa', formula: 'Total isi campuran (mL) ÷ durasi (jam)', value: `${formatCalcNumber(finalVolume)} ÷ ${formatCalcNumber(durationHours)} = ${formatCalcNumber(rate)} mL/jam` });
     result.formula = 'Volume obat = dosis total ÷ konsentrasi sediaan; mL/jam = volume akhir ÷ durasi';
-  } else if (config.type === 'heparin_units') {
+  } else if (config.type === 'requested_dose_mix') {
+    const requestedDose = positiveField_(values, 'requestedDoseMg', 'Dosis yang diminta (mg)', 1000000);
+    const totalDrug = positiveField_(values, 'totalDrugMg', 'Total sediaan (mg)', 1000000);
+    const totalMixture = positiveField_(values, 'totalMixtureMl', 'Total campuran (mL)', 100000);
+    if (requestedDose > totalDrug) throw Error('Dosis yang diminta melebihi total sediaan (mg). Periksa kembali input.');
+    const concentration = totalDrug / totalMixture;
+    const doseVolume = requestedDose / concentration;
+    if (!Number.isFinite(doseVolume) || doseVolume <= 0 || doseVolume > totalMixture + 1e-9) throw Error('Volume sesuai dosis tidak valid.');
+    result = Object.assign(result, {
+      requestedDoseMg: requestedDose,
+      totalDrugMg: totalDrug,
+      totalMixtureMl: totalMixture,
+      concentration,
+      concentrationUnit: 'mg/mL',
+      doseVolumeMl: doseVolume,
+      outputValue: doseVolume,
+      outputUnit: 'mL',
+      outputLabel: 'VOLUME SESUAI DOSIS YANG DIMINTA'
+    });
+    steps.push({ label: 'Konsentrasi campuran', formula: 'Total sediaan (mg) ÷ total campuran (mL)', value: `${formatCalcNumber(totalDrug)} ÷ ${formatCalcNumber(totalMixture)} = ${formatCalcNumber(concentration)} mg/mL` });
+    steps.push({ label: 'Volume sesuai dosis yang diminta', formula: '(Dosis yang diminta (mg) ÷ total sediaan (mg)) × total campuran (mL)', value: `(${formatCalcNumber(requestedDose)} ÷ ${formatCalcNumber(totalDrug)}) × ${formatCalcNumber(totalMixture)} = ${formatCalcNumber(doseVolume)} mL` });
+    result.formula = 'Volume sesuai dosis (mL) = (dosis yang diminta (mg) ÷ total sediaan (mg)) × total campuran (mL). Tidak menggunakan input durasi.';
+} else if (config.type === 'heparin_units') {
     const basis = String(values.doseBasis || '');
     const duration = positiveField_(values, 'durationHours', 'Durasi (jam)', 10000);
     let totalUnits = 0, unitFormula = '', unitValue = '';
     if (basis === 'total_units') {
-      totalUnits = positiveField_(values, 'totalDoseUnits', 'Total unit sesuai instruksi', 1000000000);
-      unitFormula = 'Total unit sesuai instruksi'; unitValue = `${formatCalcNumber(totalUnits)} unit`;
+      totalUnits = positiveField_(values, 'totalDoseUnits', 'Total unit yang diminta', 1000000000);
+      unitFormula = 'Total unit yang diminta'; unitValue = `${formatCalcNumber(totalUnits)} unit`;
     } else if (basis === 'per_kg_total' || basis === 'per_kg_hour') {
       const dose = positiveField_(values, 'doseUnitsPerKg', 'Dosis (unit/kg)', 100000000);
       const weight = positiveField_(values, 'weightKg', 'Berat badan (kg)', 500);
@@ -831,7 +849,7 @@ function calculateMedicationArithmetic_(medicineId, values) {
     } else throw Error('Pilih dasar dosis Heparin yang sesuai dengan instruksi.');
     const vialUnits = positiveField_(values, 'vialUnits', 'Kandungan heparin per vial (unit)', 1000000000);
     const vialMl = positiveField_(values, 'vialVolumeMl', 'Volume per vial (mL)', 10000);
-    const finalVolume = positiveField_(values, 'finalVolumeMl', 'Volume akhir (mL)', 100000);
+    const finalVolume = positiveField_(values, 'finalVolumeMl', 'Total isi campuran (mL)', 100000);
     const stockConc = vialUnits / vialMl;
     const draw = totalUnits / stockConc;
     const diluent = safeDiluent_(finalVolume, draw);
@@ -841,10 +859,11 @@ function calculateMedicationArithmetic_(medicineId, values) {
     steps.push({ label: 'Konsentrasi sediaan', formula: 'Kandungan vial (unit) ÷ volume vial (mL)', value: `${formatCalcNumber(vialUnits)} ÷ ${formatCalcNumber(vialMl)} = ${formatCalcNumber(stockConc)} unit/mL` });
     steps.push({ label: 'Volume obat yang dibutuhkan', formula: 'Total unit ÷ konsentrasi (unit/mL)', value: `${formatCalcNumber(totalUnits)} ÷ ${formatCalcNumber(stockConc)} = ${formatCalcNumber(draw)} mL` });
     steps.push({ label: 'Volume pengencer', formula: 'Volume akhir − volume obat', value: `${formatCalcNumber(finalVolume)} − ${formatCalcNumber(draw)} = ${formatCalcNumber(diluent)} mL` });
-    steps.push({ label: 'Kecepatan pompa', formula: 'Volume akhir (mL) ÷ durasi (jam)', value: `${formatCalcNumber(finalVolume)} ÷ ${formatCalcNumber(duration)} = ${formatCalcNumber(rate)} mL/jam` });
+    steps.push({ label: 'Kecepatan pompa', formula: 'Total isi campuran (mL) ÷ durasi (jam)', value: `${formatCalcNumber(finalVolume)} ÷ ${formatCalcNumber(duration)} = ${formatCalcNumber(rate)} mL/jam` });
     result.formula = 'Total unit mengikuti dasar dosis yang dipilih; mL/jam = volume akhir ÷ durasi';
   } else throw Error('Jenis perhitungan belum didukung.');
-  if (!Number.isFinite(result.mlPerHour) || result.mlPerHour <= 0) throw Error('Hasil perhitungan tidak valid.');
+  const finalOutput = Number.isFinite(result.outputValue) ? result.outputValue : result.mlPerHour;
+  if (!Number.isFinite(finalOutput) || finalOutput <= 0) throw Error('Hasil perhitungan tidak valid.');
   result.steps = steps;
   result.warning = 'Hasil aritmetika berdasarkan input. Bukan rekomendasi dosis. Pastikan rumus, satuan, sediaan, kompatibilitas pelarut, batas konsentrasi, dan pengaturan alat telah disahkan serta diperiksa tenaga kesehatan berwenang.';
   return result;
@@ -869,11 +888,11 @@ function medicationStockFields_(unit = 'mg', name = 'obat') {
     return medicationField_('vialUnits', 'Total unit seluruh vial', 1000000000, 'unit', `Jumlah total unit ${name} dari seluruh vial yang dipakai.`) +
       medicationField_('vialVolumeMl', 'Total volume seluruh vial', 10000, 'mL', 'Jumlah volume larutan dari seluruh vial tersebut.');
   }
-  return medicationField_('ampouleDrugMg', 'Kandungan total semua ampul/vial', 1000000, 'mg', 'Jumlah kandungan obat dari seluruh ampul/vial yang dipakai.') +
-    medicationField_('ampouleVolumeMl', 'Volume total semua ampul/vial', 10000, 'mL', 'Jumlah volume larutan dari seluruh ampul/vial tersebut.');
+  return medicationField_('ampouleDrugMg', 'Total dosis ampul/vial', 1000000, 'mg', 'Jumlah kandungan obat dari seluruh ampul/vial yang dipakai.') +
+    medicationField_('ampouleVolumeMl', 'Sediaan ampul/vial', 10000, 'mL', 'Jumlah volume larutan dari seluruh ampul/vial tersebut.');
 }
 function medicationFinalVolumeField_() {
-  return medicationField_('finalVolumeMl', 'Volume akhir campuran', 100000, 'mL', 'Masukkan volume akhir di syringe setelah obat dan pengencer dicampur.');
+  return medicationField_('finalVolumeMl', 'Total isi campuran', 100000, 'mL', 'Masukkan volume akhir di syringe setelah obat dan pengencer dicampur.');
 }
 function renderMedicationCalculator() {
   const select = $('medCalcMedicine');
@@ -903,7 +922,7 @@ function renderMedicationCalculator() {
     if (submitButton) { submitButton.disabled = true; submitButton.textContent = 'Kalkulator belum tersedia'; }
     form.classList.add('hidden');
     fields.replaceChildren();
-    $('medCalcMedicineStatus').innerHTML += '<div class="notice notice-red" style="margin-top:10px"><b>Kalkulator belum tersedia.</b> Identitas zat aktif dan kekuatan sediaan “Miloz” harus dikonfirmasi dari kemasan/formularium rumah sakit terlebih dahulu. Jangan menebak bahwa nama ini adalah Midazolam.</div>';
+    $('medCalcMedicineStatus').innerHTML += '<div class="notice notice-red" style="margin-top:10px"><b>Kalkulator belum tersedia.</b> Template obat ini belum disiapkan.</div>';
     form.dataset.medicineId = id;
     return;
   }
@@ -913,32 +932,34 @@ function renderMedicationCalculator() {
   const finalVolume = medicationFinalVolumeField_();
   let html = '';
   if (config.type === 'weight_rate') {
-    html = medicationDoseUnitSwitch_() +
-      medicationField_('doseMcgKgMin', 'Dosis sesuai instruksi', 100000000, 'per kg/menit') +
+    const doseField = config.name === 'Dobutamine'
+      ? medicationField_('doseMcgKgMin', 'Dosis yang diminta', 100000000, 'mcg/kg/menit')
+      : medicationDoseUnitSwitch_() + medicationField_('doseMcgKgMin', 'Dosis yang diminta', 100000000, 'per kg/menit');
+    html = doseField +
       medicationField_('weightKg', 'Berat badan', 500, 'kg') +
       stock + finalVolume +
       '<input type="hidden" name="ampouleCount" value="1">';
   } else if (config.type === 'dose_rate') {
-    html = medicationField_('dosePerHour', 'Dosis sesuai instruksi', 1000000, 'nilai per jam') +
+    html = medicationField_('dosePerHour', 'Dosis yang diminta', 1000000, 'nilai per jam') +
       medicationSelect_('doseUnit', 'Satuan dosis', [{value:'mg/jam',label:'mg/jam'},{value:'mcg/jam',label:'mcg/jam'}]) +
       stock + finalVolume +
       '<input type="hidden" name="ampouleCount" value="1">';
   } else if (config.type === 'rate_duration') {
-    html = medicationField_('doseMgMin', 'Dosis sesuai instruksi', 100000, 'mg/menit') +
+    html = medicationField_('doseMgMin', 'Dosis yang diminta', 100000, 'mg/menit') +
       medicationField_('durationHours', 'Durasi pemberian', 10000, 'jam') +
       stock + finalVolume;
   } else if (config.type === 'total_dose_minutes') {
-    html = medicationField_('totalDoseMg', 'Dosis total sesuai instruksi', 1000000, 'mg') +
+    html = medicationField_('totalDoseMg', 'Dosis yang diminta', 1000000, 'mg') +
       stock + finalVolume +
       medicationField_('durationMinutes', 'Durasi pemberian', 100000, 'menit');
-  } else if (config.type === 'total_dose_hours') {
-    html = medicationField_('totalDoseMg', 'Dosis total sesuai instruksi', 1000000, 'mg') +
-      stock + finalVolume +
-      medicationField_('durationHours', 'Durasi pemberian', 10000, 'jam');
+  } else if (config.type === 'requested_dose_mix') {
+    html = medicationField_('requestedDoseMg', 'Dosis yang diminta', 1000000, 'mg') +
+      medicationField_('totalDrugMg', 'Total sediaan', 1000000, 'mg', 'Jumlah kandungan obat dari seluruh ampul/vial yang digunakan.') +
+      medicationField_('totalMixtureMl', 'Total campuran', 100000, 'mL', 'Masukkan volume total akhir campuran setelah sediaan dicampurkan. Tidak perlu memasukkan durasi pemberian.');
   } else if (config.type === 'heparin_units') {
-    html = medicationSelect_('doseBasis', 'Jenis instruksi dosis', [
-      {value:'total_units',label:'Total unit untuk seluruh infus'},
-      {value:'per_kg_total',label:'Unit/kg untuk total infus'},
+    html = medicationSelect_('doseBasis', 'Dasar dosis yang diminta', [
+      {value:'total_units',label:'Total unit yang diminta'},
+      {value:'per_kg_total',label:'Unit/kg (total)'},
       {value:'per_kg_hour',label:'Unit/kg/jam'}
     ]) +
       '<div id="heparinDoseFields" class="full medcalc-fields"></div>' +
@@ -960,8 +981,8 @@ function renderHeparinDoseFields_() {
   const target = $('heparinDoseFields');
   const basis = $('medCalcFields').querySelector('[name="doseBasis"]')?.value || '';
   if (!target) return;
-  if (basis === 'total_units') target.innerHTML = medicationField_('totalDoseUnits', 'Total unit sesuai instruksi', 1000000000, 'unit');
-  else if (basis === 'per_kg_total' || basis === 'per_kg_hour') target.innerHTML = medicationField_('doseUnitsPerKg', 'Dosis sesuai instruksi', 100000000, basis === 'per_kg_hour' ? 'unit/kg/jam' : 'unit/kg') + medicationField_('weightKg', 'Berat badan', 500, 'kg');
+  if (basis === 'total_units') target.innerHTML = medicationField_('totalDoseUnits', 'Total unit yang diminta', 1000000000, 'unit');
+  else if (basis === 'per_kg_total' || basis === 'per_kg_hour') target.innerHTML = medicationField_('doseUnitsPerKg', 'Dosis yang diminta', 100000000, basis === 'per_kg_hour' ? 'unit/kg/jam' : 'unit/kg') + medicationField_('weightKg', 'Berat badan', 500, 'kg');
   else target.replaceChildren();
 }
 function showMedicationResult_(result, confirmed) {
@@ -972,6 +993,10 @@ function showMedicationResult_(result, confirmed) {
     : (verified ? 'Pratinjau hitung otomatis' : 'Pratinjau saja · belum diverifikasi');
   const extra = [];
   if (Number.isFinite(result.totalDoseMg)) extra.push(['Total dosis', `${formatCalcNumber(result.totalDoseMg)} mg`]);
+  if (Number.isFinite(result.requestedDoseMg)) extra.push(['Dosis yang diminta', `${formatCalcNumber(result.requestedDoseMg)} mg`]);
+  if (Number.isFinite(result.totalDrugMg)) extra.push(['Total sediaan', `${formatCalcNumber(result.totalDrugMg)} mg`]);
+  if (Number.isFinite(result.totalMixtureMl)) extra.push(['Total campuran', `${formatCalcNumber(result.totalMixtureMl)} mL`]);
+  if (Number.isFinite(result.doseVolumeMl)) extra.push(['Volume sesuai dosis', `${formatCalcNumber(result.doseVolumeMl)} mL`]);
   if (Number.isFinite(result.totalUnits)) extra.push(['Total unit', `${formatCalcNumber(result.totalUnits)} unit`]);
   if (Number.isFinite(result.drawVolumeMl)) extra.push(['Volume obat diambil', `${formatCalcNumber(result.drawVolumeMl)} mL`]);
   if (Number.isFinite(result.diluentVolumeMl)) extra.push(['Volume pengencer', `${formatCalcNumber(result.diluentVolumeMl)} mL`]);
@@ -982,7 +1007,7 @@ function showMedicationResult_(result, confirmed) {
     ? `<div class="notice notice-red"><b>Status obat: ${esc(result.medicineStatus)}.</b> Angka ini hanya pratinjau aritmetika. Jangan gunakan untuk menyiapkan atau memberikan obat sampai identitas, sediaan, rumus, dan SOP disahkan petugas klinis berwenang.</div>` : '';
   box.innerHTML = `${dbWarning}
     <div class="medcalc-result-head"><div><span class="medcalc-kicker">${esc(result.medicineName || 'Obat ICU')}</span><h3>${esc(status)}</h3></div><span class="medcalc-check" aria-hidden="true">✓</span></div>
-    <div class="medcalc-output"><span>KECEPATAN SYRINGE PUMP</span><strong>${esc(formatCalcNumber(result.mlPerHour))} <small>mL/jam</small></strong></div>
+    <div class="medcalc-output"><span>${esc(result.outputLabel || 'KECEPATAN SYRINGE PUMP')}</span><strong>${esc(formatCalcNumber(Number.isFinite(result.outputValue) ? result.outputValue : result.mlPerHour))} <small>${esc(result.outputUnit || 'mL/jam')}</small></strong></div>
     ${summary ? `<div class="calc-summary-grid">${summary}</div>` : ''}
     <details class="calc-details"><summary>Lihat rumus dan rincian perhitungan</summary><p><b>Rumus utama:</b> ${esc(result.formula || '')}</p><ol class="medcalc-steps">${steps}</ol></details>
     <div class="notice notice-blue calc-safety">${esc(result.warning || 'Hasil hanya perhitungan aritmetika. Cocokkan dengan instruksi, label sediaan, dan SOP rumah sakit.')}</div>`;
@@ -1008,7 +1033,7 @@ $('medCalcForm').onchange = previewMedicationCalculation_;
 $('medCalcReset').onclick = () => { $('medCalcForm').reset(); $('medCalcSafetyConfirm').checked = false; $('medCalcResult').classList.add('hidden'); $('medCalcResult').replaceChildren(); };
 $('medCalcForm').onsubmit = event => submitForm(event, async data => {
   if (!allowed()) throw Error('Sesi pengguna tidak aktif.');
-  if (!$('medCalcSafetyConfirm').checked) throw Error('Konfirmasi bahwa instruksi klinis, satuan, label sediaan, volume akhir, dan durasi telah diperiksa.');
+  if (!$('medCalcSafetyConfirm').checked) throw Error('Konfirmasi bahwa dosis yang diminta, satuan, sediaan, dan volume campuran telah diperiksa.');
   const id = $('medCalcMedicine').value;
   const medicine = medicines.find(item => String(item.id) === String(id));
   if (!medicine || medicine.status !== 'Terverifikasi') throw Error('Obat masih Perlu Verifikasi. Hasil hanya pratinjau dan belum dapat disimpan atau digunakan untuk pelayanan.');
@@ -1016,7 +1041,9 @@ $('medCalcForm').onsubmit = event => submitForm(event, async data => {
   const expected = calculateMedicationArithmetic_(id, data);
   const result = await callGs('calculateMedication', [token, id, data]);
   if (revision !== medCalcRevision || $('medCalcMedicine').value !== id) return;
-  if (result?.medicineId !== id || !Number.isFinite(result.mlPerHour) || Math.abs(result.mlPerHour - expected.mlPerHour) > Math.max(Number.MIN_VALUE, Math.abs(expected.mlPerHour) * 1e-12)) throw Error('Hasil server berbeda dari pratinjau. Jangan gunakan hasil; periksa versi frontend/backend.');
+  const expectedValue = Number.isFinite(expected.outputValue) ? expected.outputValue : expected.mlPerHour;
+  const serverValue = Number.isFinite(result?.outputValue) ? result.outputValue : result?.mlPerHour;
+  if (result?.medicineId !== id || !Number.isFinite(serverValue) || Math.abs(serverValue - expectedValue) > Math.max(Number.MIN_VALUE, Math.abs(expectedValue) * 1e-12)) throw Error('Hasil server berbeda dari pratinjau. Jangan gunakan hasil; periksa versi frontend/backend.');
   showMedicationResult_(result, true);
 }, 'Memeriksa perhitungan...');
 
