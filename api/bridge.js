@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * EXTRAVA CARE — Vercel serverless bridge | EC-26-MOBILE-SIMPLE-03
+ * EXTRAVA CARE — Vercel serverless bridge | EC-26-MOBILE-SIMPLE-04
  * Route: /api/bridge
  * Required Vercel Environment Variables:
  *   GAS_WEB_APP_URL       = existing Apps Script Web App URL ending in /exec
@@ -44,7 +44,7 @@ function parseBody(req) {
 
 function sameOrigin(req) {
   const origin = req.headers.origin;
-  if (!origin) return true; // Non-browser clients; no CORS headers are emitted.
+  if (!origin) return true;
   try {
     const originHost = new URL(origin).host.toLowerCase();
     const requestHost = String(req.headers.host || '').toLowerCase();
