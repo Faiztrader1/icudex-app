@@ -1,4 +1,4 @@
-/* EXTRAVA CARE — GitHub / Vercel | EC-26-MOBILE-SIMPLE-03 */
+/* EXTRAVA CARE — GitHub / Vercel | EC-26-MOBILE-SIMPLE-04 */
 /* Desain asli Extrava Care dipertahankan dan diselaraskan dengan profil EC-26. */
 :root {
   --navy:#10243b; --navy2:#183954; --blue:#176b87; --teal:#159b91;
@@ -369,7 +369,7 @@ label {font-size:13px;line-height:1.4}
   .discharge-flow-note p {font-size:10px}
 }
 
-/* EC-26-MOBILE-SIMPLE-03 — detail identitas dan verifikasi */
+/* EC-26-MOBILE-SIMPLE-04 — detail identitas dan verifikasi */
 .discharge-dpjp {font-size:11px;color:var(--muted);margin:0 0 10px;overflow-wrap:anywhere}
 .medcalc-status small {max-width:75ch}
 .medcalc-result .notice-red {margin:0 0 12px}
